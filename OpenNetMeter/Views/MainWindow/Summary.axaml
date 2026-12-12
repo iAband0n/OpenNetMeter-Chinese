@@ -236,7 +236,7 @@
           <TextBox Watermark="搜索进程名" Text="{Binding ProcessSearchText, Mode=TwoWay}"
                    AutomationProperties.Name="搜索进程名"/>
           <TextBlock Grid.Column="1" Text="前 N 名" VerticalAlignment="Center"/>
-          <NumericUpDown Grid.Column="2" Width="90" Minimum="0" Maximum="999" Increment="1"
+          <NumericUpDown Grid.Column="2" Width="156" Minimum="0" Maximum="999" Increment="1"
                          FormatString="0" Value="{Binding ProcessTopLimit, Mode=TwoWay}"
                          AutomationProperties.Name="仅显示流量前 N 名"
                          ToolTip.Tip="0 表示全部。按当前下载与上传速度之和筛选活跃进程。"/>

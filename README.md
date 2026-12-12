@@ -6,6 +6,8 @@
 
 简体中文 · [English](README.en.md)
 
+[下载 Windows x64 便携版（ZIP）](https://github.com/iAband0n/OpenNetMeter-Chinese/releases/latest/download/OpenNetMeter-Chinese-win-x64.zip) · [历史版本](https://github.com/iAband0n/OpenNetMeter-Chinese/releases)
+
 OpenNetMeter 是一款 Windows 网速和流量监控工具。这个 fork 在原版基础上增加了简体中文界面，以及更紧凑的悬浮窗和按进程查看流量的功能。**本 fork 相对于上游的改动均由 AI 完成。** 原版由 Ashfaaq Riphque 开发和维护。 [原版 OpenNetMeter](https://github.com/Ashfaaq18/OpenNetMeter)
 
 ## 与原版的差异
@@ -24,9 +26,9 @@ OpenNetMeter 是一款 Windows 网速和流量监控工具。这个 fork 在原�
 
 ## 运行与构建
 
-此 fork 的桌面程序以 Windows 为目标。从源码构建需要 [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)。程序在启动时会请求管理员权限，以采集 Windows 进程流量。
+**Windows x64 便携版**解压后运行 `OpenNetMeter.exe`，无需安装程序或另行安装 .NET。程序在启动时会请求管理员权限，以采集 Windows 进程流量。
 
-在仓库根目录运行以下命令，即可生成 Windows x64 自包含单文件：
+从源码构建需要 [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)。在仓库根目录运行以下命令，即可生成 Windows x64 自包含单文件：
 
 ```powershell
 dotnet publish .\OpenNetMeter\OpenNetMeter.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o .\_rc\avalonia\win-x64
