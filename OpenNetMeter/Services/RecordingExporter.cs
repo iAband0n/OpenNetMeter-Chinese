@@ -78,13 +78,13 @@ internal static class RecordingExporter
 
     internal static void WriteHtml(TextWriter writer, TrafficRecording recording)
     {
-        HtmlReport.WriteDocumentStart(writer, "OpenNetMeter recording");
+        HtmlReport.WriteDocumentStart(writer, "OpenNetMeter 流量录制");
         HtmlReport.WriteMeta(writer,
         [
-            ("Started", HtmlReport.FormatDateTime(recording.StartedAt)),
-            ("Ended", recording.StoppedAt is { } stoppedAt ? HtmlReport.FormatDateTime(stoppedAt) : "Still running"),
-            ("Duration", TrafficRecording.FormatElapsed(recording.GetDuration(DateTime.Now))),
-            ("Adapters", recording.Adapters.Count > 0 ? string.Join(", ", recording.Adapters) : "None"),
+            ("开始时间", HtmlReport.FormatDateTime(recording.StartedAt)),
+            ("结束时间", recording.StoppedAt is { } stoppedAt ? HtmlReport.FormatDateTime(stoppedAt) : "录制中"),
+            ("录制时长", TrafficRecording.FormatElapsed(recording.GetDuration(DateTime.Now))),
+            ("网络适配器", recording.Adapters.Count > 0 ? string.Join(", ", recording.Adapters) : "无"),
             (HtmlReport.TotalDownloadLabel, ByteSizeFormatter.FormatBytes(recording.TotalDownload)),
             (HtmlReport.TotalUploadLabel, ByteSizeFormatter.FormatBytes(recording.TotalUpload))
         ]);

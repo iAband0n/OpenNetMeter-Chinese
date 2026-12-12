@@ -6,7 +6,7 @@ namespace OpenNetMeter.Models;
 /// </summary>
 internal static class PinnedAdapterStatus
 {
-    private const string FallbackAdapterName = "the selected adapter";
+    private const string FallbackAdapterName = "选定的适配器";
 
     /// <summary>
     /// Returns the warning text, or an empty string when there is nothing to warn about:
@@ -18,6 +18,6 @@ internal static class PinnedAdapterStatus
             return string.Empty;
 
         var name = string.IsNullOrWhiteSpace(pinnedAdapterName) ? FallbackAdapterName : pinnedAdapterName;
-        return $"Pinned adapter \"{name}\" isn't connected \u2014 nothing is being counted";
+        return $"适配器“{name}”已断开，已暂停统计";
     }
 }

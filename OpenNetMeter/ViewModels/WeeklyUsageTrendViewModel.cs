@@ -243,7 +243,7 @@ public sealed class WeeklyUsageDayViewModel : INotifyPropertyChanged
         }
 
         dayLabel = CultureInfo.CurrentCulture.DateTimeFormat.GetShortestDayName(date.DayOfWeek);
-        tooltipText = $"{date.ToString("ddd, MMM d", CultureInfo.CurrentCulture)}  •  DL {ByteSizeFormatter.FormatBytes(downloadBytes)}  •  UL {ByteSizeFormatter.FormatBytes(uploadBytes)}";
+        tooltipText = $"{DisplayDateFormat.Date(date)}  ·  下载 {ByteSizeFormatter.FormatBytes(downloadBytes)}  ·  上传 {ByteSizeFormatter.FormatBytes(uploadBytes)}";
         isToday = isDateToday;
         downloadBarHeight = downloadHeight;
         uploadBarHeight = uploadHeight;

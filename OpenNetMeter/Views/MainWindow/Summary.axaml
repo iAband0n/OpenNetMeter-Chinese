@@ -16,6 +16,15 @@
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Foreground" Value="{DynamicResource BrushTextHeader}"/>
     </Style>
+    <Style Selector="Grid.processRow">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Grid.processRow:pointerover">
+      <Setter Property="Background" Value="{DynamicResource BrushBgSurfaceHover}"/>
+    </Style>
+    <Style Selector="Grid.processRow.selectedProcess">
+      <Setter Property="Background" Value="{DynamicResource BrushPillCheckedBg}"/>
+    </Style>
   </UserControl.Styles>
 
   <Grid Margin="12,8" RowDefinitions="*,110" ColumnDefinitions="180,12,*">
@@ -29,15 +38,15 @@
               <PathIcon Data="{DynamicResource IconClock}"
                         Foreground="{DynamicResource BrushWhite}" Width="12" Height="12"/>
             </Border>
-            <TextBlock Text="Current Session" FontSize="11" FontWeight="SemiBold"
+            <TextBlock Text="本次会话" FontSize="{DynamicResource FontSizeSm}" FontWeight="SemiBold"
                        Foreground="{DynamicResource BrushTextHeader}"
                        VerticalAlignment="Center" Margin="6,0,0,0"/>
           </StackPanel>
 
-          <ctrl:StatRow Header="DL" Value="{Binding CurrentSessionDownloadText}"
+          <ctrl:StatRow Header="下载" Value="{Binding CurrentSessionDownloadText}"
                         BackgroundBrush="{DynamicResource BrushDownload}"
                         IconData="{DynamicResource IconDownload}"/>
-          <ctrl:StatRow Header="UL" Value="{Binding CurrentSessionUploadText}"
+          <ctrl:StatRow Header="上传" Value="{Binding CurrentSessionUploadText}"
                         BackgroundBrush="{DynamicResource BrushUpload}"
                         IconData="{DynamicResource IconUpload}"/>
         </StackPanel>
@@ -52,7 +61,7 @@
               <PathIcon Data="{DynamicResource IconDatabase}"
                         Foreground="{DynamicResource BrushWhite}" Width="12" Height="12"/>
             </Border>
-            <TextBlock Text="Usage From" FontSize="11" FontWeight="SemiBold"
+            <TextBlock Text="累计用量" FontSize="{DynamicResource FontSizeSm}" FontWeight="SemiBold"
                        Foreground="{DynamicResource BrushTextHeader}"
                        VerticalAlignment="Center" Margin="6,0,0,0"/>
           </StackPanel>
@@ -61,10 +70,10 @@
                       HorizontalAlignment="Stretch" VerticalAlignment="Center"
                       SelectedDate="{Binding SinceDate, Mode=TwoWay}"/>
 
-          <ctrl:StatRow Header="DL" Value="{Binding TotalFromDateDownloadText}"
+          <ctrl:StatRow Header="下载" Value="{Binding TotalFromDateDownloadText}"
                         BackgroundBrush="{DynamicResource BrushDownload}"
                         IconData="{DynamicResource IconDownload}"/>
-          <ctrl:StatRow Header="UL" Value="{Binding TotalFromDateUploadText}"
+          <ctrl:StatRow Header="上传" Value="{Binding TotalFromDateUploadText}"
                         BackgroundBrush="{DynamicResource BrushUpload}"
                         IconData="{DynamicResource IconUpload}"/>
         </StackPanel>
@@ -79,7 +88,7 @@
               <PathIcon Data="{DynamicResource IconChartLine}"
                         Foreground="{DynamicResource BrushWhite}" Width="12" Height="12"/>
             </Border>
-            <TextBlock Text="Weekly Trend" FontSize="11" FontWeight="SemiBold"
+            <TextBlock Text="七日趋势" FontSize="{DynamicResource FontSizeSm}" FontWeight="SemiBold"
                        Foreground="{DynamicResource BrushTextHeader}"
                        VerticalAlignment="Center" Margin="6,0,0,0"/>
           </StackPanel>
@@ -87,11 +96,11 @@
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="{Binding WeeklyTrend.TotalText}"
                        Foreground="{DynamicResource BrushTextBody}"
-                       FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                       FontSize="{DynamicResource FontSizeLg}" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <Border Grid.Column="1" CornerRadius="4" Padding="4,1"
                     Background="{DynamicResource BrushHeaderRow}"
                     IsVisible="{Binding WeeklyTrend.HasComparison}"
-                    ToolTip.Tip="Compared with the previous 7 days">
+                    ToolTip.Tip="与此前 7 天相比">
               <StackPanel Orientation="Horizontal" Spacing="3">
                 <PathIcon Width="8" Height="8" VerticalAlignment="Center"
                           Foreground="{DynamicResource BrushTextSecondaryAlt}"
@@ -101,7 +110,7 @@
                           Foreground="{DynamicResource BrushTextSecondaryAlt}"
                           Data="{DynamicResource IconTrendUp}"
                           IsVisible="{Binding WeeklyTrend.IsIncrease}"/>
-                <TextBlock Text="{Binding WeeklyTrend.DeltaText}" FontSize="10"
+                <TextBlock Text="{Binding WeeklyTrend.DeltaText}" FontSize="{DynamicResource FontSizeXs}"
                            Foreground="{DynamicResource BrushTextSecondaryAlt}"
                            VerticalAlignment="Center"/>
               </StackPanel>
@@ -130,7 +139,7 @@
                   </Border>
                   <TextBlock Grid.Row="1" Text="{Binding DayLabel}"
                              Classes="dayLabel" Classes.today="{Binding IsToday}"
-                             FontSize="9" Margin="0,3,0,0"
+                             FontSize="{DynamicResource FontSize2Xs}" Margin="0,3,0,0"
                              HorizontalAlignment="Center"/>
                 </Grid>
               </DataTemplate>
@@ -144,7 +153,7 @@
             Background="{DynamicResource BrushSurfacePanel}"
             BoxShadow="{DynamicResource ShadowStrong}"
             Margin="0,0,0,10" Padding="0" ClipToBounds="True">
-      <Grid RowDefinitions="Auto,*">
+      <Grid RowDefinitions="Auto,Auto,*">
         <Border Grid.Row="0" Padding="12,8"
                 Background="{DynamicResource BrushHeaderRow}"
                 BorderBrush="{DynamicResource BrushBorderEmphasis}"
@@ -153,16 +162,16 @@
             <StackPanel Orientation="Horizontal">
               <PathIcon Data="{DynamicResource IconBug}"
                         Foreground="{DynamicResource BrushIconMuted}" Width="16" Height="16"/>
-              <TextBlock Text="Active Processes" Foreground="{DynamicResource BrushTextHeader}"
-                         FontSize="12" FontWeight="SemiBold"
+              <TextBlock Text="联网进程" Foreground="{DynamicResource BrushTextHeader}"
+                         FontSize="{DynamicResource FontSizeMd}" FontWeight="SemiBold"
                          VerticalAlignment="Center" Margin="8,0,0,0"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="10"
                         HorizontalAlignment="Right" VerticalAlignment="Center">
               <TextBlock VerticalAlignment="Center"
-                         Foreground="{DynamicResource BrushTextSecondaryAlt}" FontSize="10">
-                <Run Text="{Binding ProcessCount}"/>
-                <Run Text=" processes"/>
+                         Foreground="{DynamicResource BrushTextSecondaryAlt}" FontSize="{DynamicResource FontSizeXs}">
+                <Run Text="{Binding #ProcessList.ItemCount}"/>
+                <Run Text=" 个进程"/>
               </TextBlock>
 
               <!-- Idle: open the last recording's results, or start a new recording. -->
@@ -171,21 +180,21 @@
                 <Button Classes="linkBtn" VerticalAlignment="Center"
                         Command="{Binding ShowLastRecordingCommand}"
                         IsVisible="{Binding HasLastRecording}"
-                        ToolTip.Tip="Show the results of the last recording">
-                  <TextBlock Text="Last result" FontSize="10"
+                        ToolTip.Tip="查看上次录制结果">
+                  <TextBlock Text="上次结果" FontSize="{DynamicResource FontSizeXs}"
                              Foreground="{DynamicResource BrushLink}" TextDecorations="Underline"/>
                 </Button>
                 <Button Height="22" Padding="8,0" VerticalAlignment="Center"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Command="{Binding StartRecordingCommand}"
-                        ToolTip.Tip="Record per-process traffic until you press Stop"
-                        FontSize="10" CornerRadius="6"
+                        ToolTip.Tip="录制各进程的流量，直至手动停止"
+                        FontSize="{DynamicResource FontSizeXs}" CornerRadius="6"
                         Background="{DynamicResource BrushHeaderRow}" Foreground="{DynamicResource BrushTextUi}"
                         BorderBrush="{DynamicResource BrushBorderEmphasis}" BorderThickness="1">
                   <StackPanel Orientation="Horizontal" Spacing="5">
                     <Ellipse Width="8" Height="8" VerticalAlignment="Center"
                              Fill="{DynamicResource BrushDangerBright}"/>
-                    <TextBlock Text="Record" FontSize="10" VerticalAlignment="Center"
+                    <TextBlock Text="录制" FontSize="{DynamicResource FontSizeXs}" VerticalAlignment="Center"
                                Foreground="{DynamicResource BrushTextUi}"/>
                   </StackPanel>
                 </Button>
@@ -196,10 +205,10 @@
                           IsVisible="{Binding IsRecording}">
                 <Ellipse Width="8" Height="8" VerticalAlignment="Center"
                          Fill="{DynamicResource BrushDangerBright}"/>
-                <TextBlock VerticalAlignment="Center" FontSize="10" FontWeight="SemiBold"
+                <TextBlock VerticalAlignment="Center" FontSize="{DynamicResource FontSizeXs}" FontWeight="SemiBold"
                            Foreground="{DynamicResource BrushTextHeader}"
-                           Text="{Binding RecordingElapsedText, StringFormat='REC {0}'}"/>
-                <TextBlock VerticalAlignment="Center" FontSize="10"
+                           Text="{Binding RecordingElapsedText, StringFormat='录制中 {0}'}"/>
+                <TextBlock VerticalAlignment="Center" FontSize="{DynamicResource FontSizeXs}"
                            Foreground="{DynamicResource BrushTextSecondaryAlt}">
                   <Run Text="&#x2193; "/>
                   <Run Text="{Binding RecordingDownloadText}"/>
@@ -209,13 +218,13 @@
                 <Button Height="22" Padding="8,0" VerticalAlignment="Center"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                         Command="{Binding StopRecordingCommand}"
-                        ToolTip.Tip="Stop recording and show the results"
-                        FontSize="10" CornerRadius="6"
+                        ToolTip.Tip="停止录制并显示结果"
+                        FontSize="{DynamicResource FontSizeXs}" CornerRadius="6"
                         Background="{DynamicResource BrushHeaderRow}" Foreground="{DynamicResource BrushTextUi}"
                         BorderBrush="{DynamicResource BrushBorderEmphasis}" BorderThickness="1">
-                  <TextBlock FontSize="10" Foreground="{DynamicResource BrushTextUi}">
+                  <TextBlock FontSize="{DynamicResource FontSizeXs}" Foreground="{DynamicResource BrushTextUi}">
                     <Run Text="&#x25A0;" Foreground="{DynamicResource BrushDangerBright}"/>
-                    <Run Text=" Stop"/>
+                    <Run Text=" 停止"/>
                   </TextBlock>
                 </Button>
               </StackPanel>
@@ -223,32 +232,42 @@
           </Grid>
         </Border>
 
-        <Grid Grid.Row="1" RowDefinitions="Auto,*">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="10,8,10,0">
+          <TextBox Watermark="搜索进程名" Text="{Binding ProcessSearchText, Mode=TwoWay}"
+                   AutomationProperties.Name="搜索进程名"/>
+          <TextBlock Grid.Column="1" Text="前 N 名" VerticalAlignment="Center"/>
+          <NumericUpDown Grid.Column="2" Width="90" Minimum="0" Maximum="999" Increment="1"
+                         FormatString="0" Value="{Binding ProcessTopLimit, Mode=TwoWay}"
+                         AutomationProperties.Name="仅显示流量前 N 名"
+                         ToolTip.Tip="0 表示全部。按当前下载与上传速度之和筛选活跃进程。"/>
+        </Grid>
+
+        <Grid Grid.Row="2" RowDefinitions="Auto,*">
           <Grid ColumnDefinitions="3*,1.2*,1.2*,1.2*,1.2*" Margin="10,8,10,4">
-            <ctrl:SortHeader Header="Name" SortKey="Name"
+            <ctrl:SortHeader Header="名称" SortKey="Name"
                              SortCommand="{Binding SortProcessesCommand}"
                              CurrentSortColumn="{Binding CurrentSortColumn}"
                              IsSortDescending="{Binding IsSortDescending}"/>
-            <ctrl:SortHeader Grid.Column="1" Header="Current DL" SortKey="CurrentDownload"
+            <ctrl:SortHeader Grid.Column="1" Header="当前下载" SortKey="CurrentDownload"
                              SortCommand="{Binding SortProcessesCommand}"
                              CurrentSortColumn="{Binding CurrentSortColumn}"
                              IsSortDescending="{Binding IsSortDescending}"/>
-            <ctrl:SortHeader Grid.Column="2" Header="Current UL" SortKey="CurrentUpload"
+            <ctrl:SortHeader Grid.Column="2" Header="当前上传" SortKey="CurrentUpload"
                              SortCommand="{Binding SortProcessesCommand}"
                              CurrentSortColumn="{Binding CurrentSortColumn}"
                              IsSortDescending="{Binding IsSortDescending}"/>
-            <ctrl:SortHeader Grid.Column="3" Header="Total DL" SortKey="TotalDownload"
+            <ctrl:SortHeader Grid.Column="3" Header="累计下载" SortKey="TotalDownload"
                              SortCommand="{Binding SortProcessesCommand}"
                              CurrentSortColumn="{Binding CurrentSortColumn}"
                              IsSortDescending="{Binding IsSortDescending}"/>
-            <ctrl:SortHeader Grid.Column="4" Header="Total UL" SortKey="TotalUpload"
+            <ctrl:SortHeader Grid.Column="4" Header="累计上传" SortKey="TotalUpload"
                              SortCommand="{Binding SortProcessesCommand}"
                              CurrentSortColumn="{Binding CurrentSortColumn}"
                              IsSortDescending="{Binding IsSortDescending}"/>
           </Grid>
 
           <ScrollViewer Grid.Row="1" Margin="0,0,0,6">
-            <ItemsControl ItemsSource="{Binding ActiveProcesses}">
+            <ItemsControl x:Name="ProcessList" ItemsSource="{Binding DisplayedProcesses}">
               <!-- Virtualized: only the rows in view are realized (works inside the ancestor ScrollViewer). -->
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -257,12 +276,14 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:SummaryProcessRowViewModel">
-                  <Grid ColumnDefinitions="3*,1.2*,1.2*,1.2*,1.2*" Margin="10,4">
+                  <Grid ColumnDefinitions="3*,1.2*,1.2*,1.2*,1.2*" Margin="10,4"
+                        Classes="processRow" Classes.selectedProcess="{Binding IsSelected}"
+                        PointerPressed="ProcessRow_PointerPressed" ContextRequested="ProcessRow_ContextRequested">
                     <Grid ColumnDefinitions="Auto,Auto,*" MinWidth="0">
                       <Button Command="{Binding SearchProcessCommand}"
                               Background="Transparent" BorderThickness="0"
                               Padding="2" Cursor="Hand"
-                              ToolTip.Tip="Search online">
+                              ToolTip.Tip="在线搜索">
                         <PathIcon Data="{DynamicResource IconSearch}"
                                   Width="12" Height="12"
                                   Foreground="{DynamicResource BrushTextSecondary}"/>
@@ -270,17 +291,17 @@
                       <Image Grid.Column="1" Source="{Binding Icon}" Width="16" Height="16" Margin="4,0,0,0"/>
                       <TextBlock Grid.Column="2" Text="{Binding ProcessName}"
                                  Foreground="{DynamicResource BrushTextBody}"
-                                 FontSize="11" TextWrapping="Wrap"
+                                 FontSize="{DynamicResource FontSizeSm}" TextWrapping="Wrap"
                                  MinWidth="0" VerticalAlignment="Center" Margin="4,0,0,0"/>
                     </Grid>
                     <TextBlock Grid.Column="1" Text="{Binding CurrentDownload}"
-                               Foreground="{DynamicResource BrushTextBody}" FontSize="11" VerticalAlignment="Top"/>
+                               Foreground="{DynamicResource BrushTextBody}" FontSize="{DynamicResource FontSizeSm}" VerticalAlignment="Top"/>
                     <TextBlock Grid.Column="2" Text="{Binding CurrentUpload}"
-                               Foreground="{DynamicResource BrushTextBody}" FontSize="11" VerticalAlignment="Top"/>
+                               Foreground="{DynamicResource BrushTextBody}" FontSize="{DynamicResource FontSizeSm}" VerticalAlignment="Top"/>
                     <TextBlock Grid.Column="3" Text="{Binding TotalDownload}"
-                               Foreground="{DynamicResource BrushTextBody}" FontSize="11" VerticalAlignment="Top"/>
+                               Foreground="{DynamicResource BrushTextBody}" FontSize="{DynamicResource FontSizeSm}" VerticalAlignment="Top"/>
                     <TextBlock Grid.Column="4" Text="{Binding TotalUpload}"
-                               Foreground="{DynamicResource BrushTextBody}" FontSize="11" VerticalAlignment="Top"/>
+                               Foreground="{DynamicResource BrushTextBody}" FontSize="{DynamicResource FontSizeSm}" VerticalAlignment="Top"/>
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -296,6 +317,8 @@
             BoxShadow="{DynamicResource ShadowStrong}">
       <chart:SpeedChart History="{Binding SpeedHistory}"
                         AxisName="Network Speed"
+                        LabelFontSize="{DynamicResource FontSizeXs}"
+                        AxisNameFontSize="{DynamicResource FontSizeMd}"
                         Background="{DynamicResource BrushGraphBackground}"
                         CornerRadius="6"
                         DownloadBrush="{DynamicResource BrushDownload}"

@@ -4,7 +4,7 @@ namespace OpenNetMeter.Models;
 
 /// <summary>
 /// How long daily usage history is kept in the database.
-/// Stored in settings as a day count; <see cref="Forever"/> (0) disables the purge.
+/// Stored in settings as a day count; <see cref="永久保留"/> (0) disables the purge.
 /// </summary>
 internal static class HistoryRetention
 {
@@ -13,10 +13,10 @@ internal static class HistoryRetention
 
     public static readonly (string Label, int Days)[] Options =
     [
-        ("60 days", 60),
-        ("180 days", 180),
-        ("1 year", 365),
-        ("Forever", Forever)
+        ("60 天", 60),
+        ("180 天", 180),
+        ("1 年", 365),
+        ("永久保留", Forever)
     ];
 
     /// <summary>

@@ -41,7 +41,7 @@ public sealed class RecordingResultsViewModel
             ? stoppedAt.ToString("t", CultureInfo.CurrentCulture)
             : FormatDateTime(stoppedAt);
         DurationText = TrafficRecording.FormatElapsed(recording.GetDuration(stoppedAt));
-        AdaptersText = recording.Adapters.Count > 0 ? string.Join(", ", recording.Adapters) : "No network";
+        AdaptersText = recording.Adapters.Count > 0 ? string.Join(", ", recording.Adapters) : "无网络连接";
         TotalDownloadText = ByteSizeFormatter.FormatBytes(recording.TotalDownload);
         TotalUploadText = ByteSizeFormatter.FormatBytes(recording.TotalUpload);
 
@@ -80,7 +80,7 @@ public sealed class RecordingResultsViewModel
         try
         {
             string? path = await fileSaveDialogService.PickSavePathAsync(
-                "Export recording",
+                "导出录制结果",
                 $"OpenNetMeter-recording-{recording.StartedAt.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture)}",
                 UsageExporter.FileTypes);
             if (string.IsNullOrWhiteSpace(path))

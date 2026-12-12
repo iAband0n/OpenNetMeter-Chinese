@@ -11,5 +11,9 @@
   </Application.Resources>
   <Application.Styles>
     <FluentTheme/>
+    <Style Selector=":is(Window), :is(ContextMenu), :is(MenuFlyoutPresenter), :is(MenuItem), :is(ToolTip)">
+      <Setter Property="TextElement.FontFamily" Value="{DynamicResource AppFontFamily}"/>
+      <Setter Property="TextElement.FontSize" Value="{DynamicResource AppFontSize}"/>
+    </Style>
   </Application.Styles>
 </Application>

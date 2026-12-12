@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.Linq;
 using Avalonia;
 using OpenNetMeter.Services;
@@ -22,6 +23,9 @@ internal sealed class Program
 
         using (InstanceGuard)
         {
+            var chinese = CultureInfo.GetCultureInfo("zh-CN");
+            CultureInfo.CurrentCulture = chinese;
+            CultureInfo.CurrentUICulture = chinese;
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
     }

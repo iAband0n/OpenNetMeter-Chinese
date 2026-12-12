@@ -24,7 +24,6 @@ public sealed class MainWindowViewModel : MainShellTabsViewModel, IDisposable
     private readonly MiniWidgetViewModel miniWidget;
     private readonly MiniWidgetSync miniWidgetSync;
     private readonly SummaryActivityGate summaryActivity;
-    private string networkStatus = "Disconnected";
     private string connectedAdapterName = string.Empty;
     private string pinnedAdapterWarning = string.Empty;
     private bool isAboutOpen;
@@ -52,6 +51,8 @@ public sealed class MainWindowViewModel : MainShellTabsViewModel, IDisposable
         this.miniWidget = miniWidget;
 
         Summary = new SummaryViewModel(this.networkCaptureService, processIconService, externalLinkService, fileSaveDialogService, fileRevealService);
+        miniWidget.SetProcessSource(Summary.ActiveProcesses);
+        miniWidget.ProcessDetailsVisibilityChanged += Summary.SetProcessDetailsActive;
         History = new HistoryViewModel(processIconService, externalLinkService, fileSaveDialogService, fileRevealService);
         Settings = new SettingsViewModel(miniWidget, miniWidgetService, startupRegistrationService, externalLinkService, themeService, fileSaveDialogService, fileRevealService, this.networkCaptureService);
         Settings.PropertyChanged += Settings_PropertyChanged;
@@ -94,7 +95,7 @@ public sealed class MainWindowViewModel : MainShellTabsViewModel, IDisposable
     public SummaryViewModel Summary { get; }
     public HistoryViewModel History { get; }
     public SettingsViewModel Settings { get; }
-    public string AboutVersionText { get; } = $"Version: {Assembly.GetExecutingAssembly()?.GetName().Version}";
+    public string AboutVersionText { get; } = $"版本 {Assembly.GetExecutingAssembly()?.GetName().Version}";
     public string AboutRepositoryUrl { get; } = AboutRepositoryUri;
 
     public ICommand SwitchTabCommand { get; }
@@ -109,23 +110,21 @@ public sealed class MainWindowViewModel : MainShellTabsViewModel, IDisposable
     public bool IsHistoryTab => SelectedTabIndex == 1;
     public bool IsSettingsTab => SelectedTabIndex == 2;
 
-    public string NetworkStatus
+    public string NetworkStatus => IsNetworkConnected ? $"已连接 · {connectedAdapterName}" : "未连接";
+
+    public bool IsNetworkConnected => connectedAdapterName.Length > 0;
+
+    public string NetworkStatusTooltip => IsNetworkConnected ? $"正在监控 {connectedAdapterName}" : "没有正在使用的网络适配器";
+
+    private void SetConnectedAdapterName(string adapterName)
     {
-        get => networkStatus;
-        private set
-        {
-            if (networkStatus == value)
-                return;
-            networkStatus = value;
-            OnPropertyChanged(nameof(NetworkStatus));
-            OnPropertyChanged(nameof(IsNetworkConnected));
-            OnPropertyChanged(nameof(NetworkStatusTooltip));
-        }
+        if (connectedAdapterName == adapterName)
+            return;
+        connectedAdapterName = adapterName;
+        OnPropertyChanged(nameof(NetworkStatus));
+        OnPropertyChanged(nameof(IsNetworkConnected));
+        OnPropertyChanged(nameof(NetworkStatusTooltip));
     }
-
-    public bool IsNetworkConnected => !string.Equals(NetworkStatus, "Disconnected", StringComparison.OrdinalIgnoreCase);
-
-    public string NetworkStatusTooltip => IsNetworkConnected ? $"Monitoring {connectedAdapterName}" : "No active adapter";
 
     /// <summary>
     /// Shown in the status bar while a pinned adapter is selected but not connected; empty otherwise.
@@ -218,6 +217,7 @@ public sealed class MainWindowViewModel : MainShellTabsViewModel, IDisposable
         Settings.DeleteAllDataConfirmed -= Settings_DeleteAllDataConfirmed;
         Settings.RetentionShortened -= Settings_RetentionShortened;
         Summary.PropertyChanged -= Summary_PropertyChanged;
+        miniWidget.ProcessDetailsVisibilityChanged -= Summary.SetProcessDetailsActive;
         miniWidgetSync.Dispose();
         Summary.Dispose();
         networkCaptureService.NetworkChanged -= OnNetworkChanged;
@@ -249,15 +249,14 @@ public sealed class MainWindowViewModel : MainShellTabsViewModel, IDisposable
     {
         if (string.IsNullOrWhiteSpace(adapterName))
         {
-            NetworkStatus = "Disconnected";
+            SetConnectedAdapterName(string.Empty);
             UpdatePinnedAdapterWarning();
             Summary.ClearOnDisconnect();
             RefreshAdapterChoicesIfVisible();
             return;
         }
 
-        connectedAdapterName = adapterName;
-        NetworkStatus = $"Connected : {adapterName}";
+        SetConnectedAdapterName(adapterName);
         UpdatePinnedAdapterWarning();
         Summary.SetActiveAdapter(adapterName);
         // History opens on the connected adapter's profile the first time it is shown.
@@ -331,7 +330,7 @@ public sealed class MainWindowViewModel : MainShellTabsViewModel, IDisposable
         {
             networkCaptureService.Stop();
             Summary.ClearOnDisconnect();
-            NetworkStatus = "Disconnected";
+            SetConnectedAdapterName(string.Empty);
         }
 
         History.DeleteAllDbFiles();
@@ -372,13 +371,13 @@ public sealed class MainWindowViewModel : MainShellTabsViewModel, IDisposable
 
     private void ApplyToMiniWidget(MiniWidgetTexts texts)
     {
-        miniWidget.DownloadSpeedText = texts.DownloadSpeedText;
-        miniWidget.UploadSpeedText = texts.UploadSpeedText;
+        miniWidget.DownloadSpeed = texts.DownloadSpeed;
+        miniWidget.UploadSpeed = texts.UploadSpeed;
         miniWidget.UsageFromMenuHeader = texts.UsageFromMenuHeader;
-        miniWidget.TotalLabel = texts.TotalLabel;
-        miniWidget.TotalToolTip = texts.TotalToolTip;
+        miniWidget.TotalCaption = texts.TotalCaption;
         miniWidget.TotalDownloadText = texts.TotalDownloadText;
         miniWidget.TotalUploadText = texts.TotalUploadText;
+        miniWidget.RefreshLiveProcesses();
     }
 
     private sealed class NoOpWindowService : IWindowService

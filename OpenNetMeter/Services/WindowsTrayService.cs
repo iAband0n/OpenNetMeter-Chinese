@@ -20,21 +20,21 @@ public sealed class WindowsTrayService : ITrayService
     {
         var menu = new NativeMenu();
 
-        var resetPositionsItem = new NativeMenuItem("Reset all window positions");
+        var resetPositionsItem = new NativeMenuItem("重置窗口位置");
         resetPositionsItem.Click += (_, _) => mainWindow.ResetWindowPositions();
         menu.Add(resetPositionsItem);
 
-        var showMiniWidgetItem = new NativeMenuItem("Show Mini Widget");
+        var showMiniWidgetItem = new NativeMenuItem("显示悬浮窗");
         showMiniWidgetItem.Click += (_, _) => miniWidgetService.Show();
         menu.Add(showMiniWidgetItem);
 
         menu.Add(new NativeMenuItemSeparator());
 
-        var openItem = new NativeMenuItem("Open");
+        var openItem = new NativeMenuItem("打开主窗口");
         openItem.Click += (_, _) => mainWindow.OpenFromTray();
         menu.Add(openItem);
 
-        var exitItem = new NativeMenuItem("Exit");
+        var exitItem = new NativeMenuItem("退出");
         exitItem.Click += (_, _) =>
         {
             mainWindow.PrepareForExit();

@@ -1,6 +1,7 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using OpenNetMeter.ViewModels;
 using OpenNetMeter.Views;
 using OpenNetMeter.Properties;
@@ -15,6 +16,8 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
     private readonly MiniWidgetViewModel viewModel;
     private readonly MiniWidgetWindow window;
     private readonly WindowsWidgetZOrderHelper zOrderHelper;
+    private readonly DispatcherTimer fullscreenTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private bool requestedVisible;
     private bool positionTrackingEnabled;
     private bool restoringPosition;
 
@@ -26,31 +29,27 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
         this.viewModel = viewModel;
         window = new MiniWidgetWindow
         {
-            DataContext = viewModel
+            DataContext = viewModel,
+            ShowActivated = false
         };
         zOrderHelper = new WindowsWidgetZOrderHelper(window);
 
         viewModel.SetActions(OpenMainWindow, Hide);
         window.Opened += Window_Opened;
         window.PositionChanged += Window_PositionChanged;
+        window.SizeChanged += Window_SizeChanged;
+        fullscreenTimer.Tick += (_, _) => RefreshVisibility();
     }
 
     public void Show()
     {
         try
         {
-            if (!window.IsVisible)
-            {
-                // Position first, so the widget is never on screen at the default spot and then moved.
+            if (!requestedVisible)
                 RestoreSavedPosition();
-                window.Show();
-            }
-            else
-            {
-                window.Activate();
-            }
-
-            zOrderHelper.Start();
+            requestedVisible = true;
+            RefreshVisibility();
+            fullscreenTimer.Start();
             VisibilityChanged?.Invoke(true);
         }
         catch (Exception ex)
@@ -63,16 +62,53 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
     {
         try
         {
-            if (window.IsVisible)
-                window.Hide();
-
-            zOrderHelper.Stop();
+            requestedVisible = false;
+            fullscreenTimer.Stop();
+            HideWindow();
             VisibilityChanged?.Invoke(false);
         }
         catch (Exception ex)
         {
             EventLogger.Error("Failed to hide mini widget window", ex);
         }
+    }
+
+    private void RefreshVisibility()
+    {
+        if (!requestedVisible)
+            return;
+
+        try
+        {
+            var screen = window.IsVisible
+                ? window.Screens.ScreenFromWindow(window)
+                : window.Screens.ScreenFromPoint(window.Position);
+            screen ??= window.Screens.Primary;
+            if (SettingsManager.Current.MiniWidgetHideInFullscreen &&
+                screen is not null && WindowsFullscreenWindow.CoversScreen(screen.Bounds))
+            {
+                HideWindow();
+            }
+            else if (!window.IsVisible)
+            {
+                window.Show();
+                zOrderHelper.Start();
+            }
+        }
+        catch (Exception ex)
+        {
+            EventLogger.Error("Failed to update mini widget fullscreen visibility", ex);
+        }
+    }
+
+    private void HideWindow()
+    {
+        if (window.IsVisible)
+        {
+            window.CloseProcessDetails();
+            window.Hide();
+        }
+        zOrderHelper.Stop();
     }
 
     public void RefreshAppearance(bool darkMode, int transparency)
@@ -124,6 +160,8 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
     {
         try
         {
+            requestedVisible = false;
+            fullscreenTimer.Stop();
             zOrderHelper.Dispose();
             window.Close();
         }
@@ -197,6 +235,21 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
         }
     }
 
+    private void Window_SizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (!positionTrackingEnabled || restoringPosition || !window.IsVisible ||
+            window.Screens.ScreenFromWindow(window) is not { } screen)
+            return;
+
+        var area = screen.Bounds;
+        var size = PixelSize.FromSize(e.NewSize, window.RenderScaling);
+        var position = new PixelPoint(
+            Math.Clamp(window.Position.X, area.X, Math.Max(area.X, area.Right - size.Width)),
+            Math.Clamp(window.Position.Y, area.Y, Math.Max(area.Y, area.Bottom - size.Height)));
+        if (position != window.Position)
+            window.Position = position;
+    }
+
     private void SaveWindowPosition()
     {
         SettingsManager.Current.MiniWidgetPosX = window.Position.X;
@@ -211,9 +264,12 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
         if (screens is null || screens.Count == 0)
             return true;
 
-        var width = Math.Max(1, (int)Math.Round(target.Bounds.Width > 0 ? target.Bounds.Width : target.Width));
-        var height = Math.Max(1, (int)Math.Round(target.Bounds.Height > 0 ? target.Bounds.Height : target.Height));
-        const int margin = 32;
+        var width = Math.Max(1, (int)Math.Round(
+            (target.Bounds.Width > 0 ? target.Bounds.Width : target.Width) * target.RenderScaling));
+        var height = Math.Max(1, (int)Math.Round(
+            (target.Bounds.Height > 0 ? target.Bounds.Height : target.Height) * target.RenderScaling));
+        var minimumVisibleWidth = Math.Min(32, width / 2);
+        var minimumVisibleHeight = Math.Min(32, height / 2);
 
         foreach (var screen in screens)
         {
@@ -225,10 +281,10 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
             var targetRight = target.Position.X + width;
             var targetBottom = target.Position.Y + height;
 
-            if (area.X < targetRight - margin &&
-                areaRight > target.Position.X + margin &&
-                area.Y < targetBottom - margin &&
-                areaBottom > target.Position.Y + margin)
+            if (area.X < targetRight - minimumVisibleWidth &&
+                areaRight > target.Position.X + minimumVisibleWidth &&
+                area.Y < targetBottom - minimumVisibleHeight &&
+                areaBottom > target.Position.Y + minimumVisibleHeight)
             {
                 return true;
             }

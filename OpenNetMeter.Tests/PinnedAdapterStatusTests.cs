@@ -9,7 +9,7 @@ public class PinnedAdapterStatusTests
     {
         var text = PinnedAdapterStatus.GetWarningText("{A}", "WireGuard", isConnected: false);
 
-        Assert.Equal("Pinned adapter \"WireGuard\" isn't connected \u2014 nothing is being counted", text);
+        Assert.Equal("适配器“WireGuard”已断开，已暂停统计", text);
     }
 
     [Theory]
@@ -20,7 +20,7 @@ public class PinnedAdapterStatusTests
     {
         var text = PinnedAdapterStatus.GetWarningText("{A}", name, isConnected: false);
 
-        Assert.Equal("Pinned adapter \"the selected adapter\" isn't connected \u2014 nothing is being counted", text);
+        Assert.Equal("适配器“选定的适配器”已断开，已暂停统计", text);
     }
 
     [Fact]

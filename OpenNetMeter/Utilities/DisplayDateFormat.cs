@@ -4,13 +4,13 @@ using System.Globalization;
 namespace OpenNetMeter.Utilities;
 
 /// <summary>
-/// The date/time text shown in the UI and in exported reports, e.g. "22 Oct 2026" and "22 Oct 2026, 14:05".
+/// Dates shown in the app and in HTML reports.
 /// </summary>
 internal static class DisplayDateFormat
 {
     public static string Date(DateTime value) =>
-        value.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+        value.ToString("yyyy年M月d日", CultureInfo.InvariantCulture);
 
     public static string DateTime(DateTime value) =>
-        Date(value) + ", " + value.ToString("t", CultureInfo.CurrentCulture);
+        value.ToString("yyyy年M月d日 HH:mm", CultureInfo.InvariantCulture);
 }

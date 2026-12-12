@@ -34,6 +34,9 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
     private bool isExporting;
     private DateTime? lastFilteredAt;
     private string? lastFilteredProfile;
+    private string processFilterText = string.Empty;
+    private (string Profile, DateTime Start, DateTime End)? loadedRange;
+    private HistoryDailyDetails? dailyDetails;
     // History is only read while its tab is showing. Until the first Activate nothing is loaded, and
     // refreshes requested while it is hidden are remembered here and applied on the next Activate.
     private bool isActive;
@@ -60,10 +63,11 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
         FirstLoad = 4
     }
 
-    private sealed record LoadRequest(int Version, HistoryLoads Loads, string? SelectedProfile, string? PreferredProfile, DateTime Start, DateTime End);
+    private sealed record LoadRequest(int Version, HistoryLoads Loads, string? SelectedProfile, string? PreferredProfile,
+        DateTime Start, DateTime End, string ProcessFilter);
     private sealed record ProcessUsage(string Name, long Download, long Upload);
     // Rows is null when there was nothing to query (no profile selected, or no database).
-    private sealed record FilterResult(string? Profile, List<ProcessUsage>? Rows, DateTime At);
+    private sealed record FilterResult(string? Profile, List<ProcessUsage>? Rows, DateTime Start, DateTime End, DateTime At);
     private sealed record LoadResult(List<string>? Profiles, string? SelectedProfile, FilterResult? Filter);
 
     public HistoryViewModel()
@@ -95,6 +99,7 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
         Profiles = [];
         Rows = [];
         FilterCommand = new RelayCommand(ApplyFilter);
+        CloseDailyDetailsCommand = new RelayCommand(() => DailyDetails = null);
         exportCommand = new RelayCommand(async () => await ExportAsync(), () => !string.IsNullOrWhiteSpace(SelectedProfile) && !isExporting);
         SortRowsCommand = new ParameterRelayCommand(parameter =>
         {
@@ -110,6 +115,60 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
     }
 
     public ObservableCollection<string> Profiles { get; }
+
+    public string ProcessFilterText
+    {
+        get => processFilterText;
+        set
+        {
+            value ??= string.Empty;
+            if (processFilterText == value)
+                return;
+
+            processFilterText = value;
+            OnPropertyChanged(nameof(ProcessFilterText));
+        }
+    }
+
+    public HistoryDailyDetails? DailyDetails
+    {
+        get => dailyDetails;
+        private set
+        {
+            if (ReferenceEquals(dailyDetails, value))
+                return;
+            dailyDetails = value;
+            OnPropertyChanged(nameof(DailyDetails));
+            OnPropertyChanged(nameof(HasDailyDetails));
+        }
+    }
+
+    public bool HasDailyDetails => DailyDetails is not null;
+    public ICommand CloseDailyDetailsCommand { get; }
+
+    internal async Task ShowDailyDetailsAsync(HistoryRowViewModel row)
+    {
+        if (loadedRange is not { } range || !Rows.Contains(row))
+            return;
+
+        var details = new HistoryDailyDetails(row.ProcessName, range.Profile, range.Start, range.End);
+        DailyDetails = details;
+        try
+        {
+            var data = await Task.Run(() => UsageExporter.ReadRows(dbPath, range.Profile, range.Start, range.End, row.ProcessName))
+                .ConfigureAwait(false);
+            var days = data.GroupBy(item => item.Date)
+                .OrderByDescending(day => day.Key)
+                .Select(day => new HistoryDayRow(day.Key, day.Sum(item => item.DownloadBytes), day.Sum(item => item.UploadBytes)))
+                .ToArray();
+            postToUi(() => details.Load(days));
+        }
+        catch (Exception ex)
+        {
+            EventLogger.Error("Failed to read daily process history", ex);
+            postToUi(details.Fail);
+        }
+    }
 
     /// <summary>
     /// The profile to select on the first <see cref="Activate"/> (the connected adapter, set by the main view model)
@@ -289,6 +348,8 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
         // Whatever is being read belongs to the data that is about to go; its result must not bring it back.
         loadVersion++;
         loadsRequested = HistoryLoads.None;
+        DailyDetails = null;
+        loadedRange = null;
 
         try
         {
@@ -330,7 +391,8 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
     {
         loadsRequested |= loads;
         var (start, end) = GetSelectedRange();
-        var request = new LoadRequest(++loadVersion, loadsRequested, SelectedProfile, PreferredProfile, start, end);
+        var request = new LoadRequest(++loadVersion, loadsRequested, SelectedProfile, PreferredProfile,
+            start, end, ProcessFilterText.Trim());
         pendingLoad = RunLoadAsync(request);
     }
 
@@ -372,7 +434,7 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
         // A first load with no profile at all has nothing to select, so nothing to filter.
         FilterResult? filter = null;
         if (request.Loads.HasFlag(HistoryLoads.Filter) && !(firstLoad && profiles is { Count: 0 }))
-            filter = ReadProcessTotals(selected, request.Start, request.End);
+            filter = ReadProcessTotals(selected, request.Start, request.End, request.ProcessFilter);
 
         return new LoadResult(profiles, selected, filter);
     }
@@ -446,10 +508,10 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
     private void ApplyFilter() => RequestLoad(HistoryLoads.Filter);
 
     /// <summary>The per-process totals of one profile over a date range; Rows is null when there is nothing to query.</summary>
-    private FilterResult ReadProcessTotals(string? profile, DateTime start, DateTime end)
+    private FilterResult ReadProcessTotals(string? profile, DateTime start, DateTime end, string processFilter)
     {
         if (string.IsNullOrWhiteSpace(profile) || !File.Exists(dbPath))
-            return new FilterResult(profile, null, default);
+            return new FilterResult(profile, null, start, end, default);
 
         var rows = new List<ProcessUsage>();
 
@@ -466,16 +528,20 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
         while (reader.Read())
         {
             var processName = reader.IsDBNull(0) ? string.Empty : reader.GetString(0);
+            if (!processName.Contains(processFilter, StringComparison.OrdinalIgnoreCase))
+                continue;
             var download = reader.IsDBNull(1) ? 0 : reader.GetInt64(1);
             var upload = reader.IsDBNull(2) ? 0 : reader.GetInt64(2);
             rows.Add(new ProcessUsage(processName, download, upload));
         }
 
-        return new FilterResult(profile, rows, DateTime.Now);
+        return new FilterResult(profile, rows, start, end, DateTime.Now);
     }
 
     private void ApplyFilterResult(FilterResult filter)
     {
+        DailyDetails = null;
+        loadedRange = null;
         Rows.Clear();
 
         if (filter.Rows is not { } usage)
@@ -483,23 +549,26 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
             // No profile selected, or no database: nothing to show, and the "Last filtered" line stays as it was.
             TotalDownload = 0;
             TotalUpload = 0;
+            SetRowSort(null, false);
             return;
         }
 
-        long download = 0;
-        long upload = 0;
-        foreach (var item in usage)
+        loadedRange = (filter.Profile!, filter.Start, filter.End);
+        TotalDownload = usage.Sum(item => item.Download);
+        TotalUpload = usage.Sum(item => item.Upload);
+        var sortByDownload = TotalDownload >= TotalUpload;
+        SetRowSort(sortByDownload ? "Download" : "Upload", true);
+
+        var ordered = usage.OrderByDescending(item => sortByDownload ? item.Download : item.Upload)
+            .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase);
+        foreach (var item in ordered)
         {
             // The cached/default icon keeps this loop off the process-snapshot path; real icons arrive in the background.
             var row = new HistoryRowViewModel(item.Name, item.Download, item.Upload, externalLinkService, processIconService.GetCachedIcon(item.Name) as IImage);
             ProcessIconLoader.Attach(processIconService, item.Name, icon => row.Icon = icon, postToUi);
             Rows.Add(row);
-            download += item.Download;
-            upload += item.Upload;
         }
 
-        TotalDownload = download;
-        TotalUpload = upload;
         SetLastFiltered(filter.Profile, filter.At);
     }
 
@@ -522,11 +591,7 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
 
     private void SortRows(string column)
     {
-        sortDescending = string.Equals(currentSortColumn, column, StringComparison.Ordinal) ? !sortDescending : false;
-        currentSortColumn = column;
-
-        OnPropertyChanged(nameof(CurrentSortColumn));
-        OnPropertyChanged(nameof(IsSortDescending));
+        SetRowSort(column, string.Equals(currentSortColumn, column, StringComparison.Ordinal) && !sortDescending);
 
         var sorted = column switch
         {
@@ -544,6 +609,17 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
         Rows.Clear();
         foreach (var row in sorted)
             Rows.Add(row);
+    }
+
+    private void SetRowSort(string? column, bool descending)
+    {
+        if (currentSortColumn == column && sortDescending == descending)
+            return;
+
+        currentSortColumn = column;
+        sortDescending = descending;
+        OnPropertyChanged(nameof(CurrentSortColumn));
+        OnPropertyChanged(nameof(IsSortDescending));
     }
 
     private (DateTime Start, DateTime End) GetSelectedRange()
@@ -565,15 +641,16 @@ public sealed class HistoryViewModel : INotifyPropertyChanged
         try
         {
             var (start, end) = GetSelectedRange();
+            var processFilter = ProcessFilterText.Trim();
             string? path = await fileSaveDialogService.PickSavePathAsync(
-                "Export usage history",
+                "导出历史用量",
                 SanitizeFileName($"OpenNetMeter-{profile}-{start:yyyyMMdd}-{end:yyyyMMdd}"),
                 UsageExporter.FileTypes);
             if (string.IsNullOrWhiteSpace(path))
                 return;
 
             ExportStatus.ShowProgress();
-            int count = await UsageExporter.ExportAsync(dbPath, path, profile, start, end);
+            int count = await UsageExporter.ExportAsync(dbPath, path, profile, start, end, processFilter);
             ExportStatus.ShowSuccess(count, path);
         }
         catch (Exception ex)
@@ -656,5 +733,38 @@ public sealed class HistoryRowViewModel : INotifyPropertyChanged
     public string UploadText => ByteSizeFormatter.FormatBytes(UploadBytes);
 
     public event PropertyChangedEventHandler? PropertyChanged;
+}
+
+public sealed class HistoryDailyDetails(string processName, string profile, DateTime start, DateTime end) : INotifyPropertyChanged
+{
+    public string Title { get; } = $"{processName} · 按日明细";
+    public string RangeText { get; } = $"{profile} · {DisplayDateFormat.Date(start)} 至 {DisplayDateFormat.Date(end)}";
+    public IReadOnlyList<HistoryDayRow> Rows { get; private set; } = [];
+    public string Status { get; private set; } = "正在读取…";
+    public bool HasStatus => Status.Length > 0;
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    internal void Load(IReadOnlyList<HistoryDayRow> rows)
+    {
+        Rows = rows;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Rows)));
+        SetStatus(rows.Count == 0 ? "此日期范围内暂无记录" : string.Empty);
+    }
+
+    internal void Fail() => SetStatus("读取按日明细失败");
+
+    private void SetStatus(string status)
+    {
+        Status = status;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasStatus)));
+    }
+}
+
+public sealed record HistoryDayRow(DateOnly Date, long DownloadBytes, long UploadBytes)
+{
+    public string DateText => DisplayDateFormat.Date(Date.ToDateTime(TimeOnly.MinValue));
+    public string DownloadText => ByteSizeFormatter.FormatBytes(DownloadBytes);
+    public string UploadText => ByteSizeFormatter.FormatBytes(UploadBytes);
 }
 

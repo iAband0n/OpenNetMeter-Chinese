@@ -3,13 +3,12 @@ using OpenNetMeter.Utilities;
 
 namespace OpenNetMeter.ViewModels;
 
-/// <summary>Everything the mini widget shows, so one sync is one pass of assignments.</summary>
+/// <summary>The mini widget's speed and cumulative usage text.</summary>
 internal readonly record struct MiniWidgetTexts(
-    string DownloadSpeedText,
-    string UploadSpeedText,
+    MiniWidgetSpeed DownloadSpeed,
+    MiniWidgetSpeed UploadSpeed,
     string UsageFromMenuHeader,
-    string TotalLabel,
-    string TotalToolTip,
+    string TotalCaption,
     string TotalDownloadText,
     string TotalUploadText);
 
@@ -47,27 +46,27 @@ internal sealed class MiniWidgetSync : IDisposable
         var fromDate = summary.WidgetUsageFromDate;
         var fromToday = fromDate == DateTime.Today;
         var fromDateText = DisplayDateFormat.Date(fromDate);
-        var menuHeader = fromToday ? "Usage from today" : $"Usage from {fromDateText}";
+        var menuHeader = fromToday ? "今日用量" : $"自 {fromDateText} 起";
+        var download = MiniWidgetSpeed.Format(summary.DownloadBytesPerSecond);
+        var upload = MiniWidgetSpeed.Format(summary.UploadBytesPerSecond);
 
         if (isUsageFromTotal())
         {
             apply(new MiniWidgetTexts(
-                summary.DownloadSpeedText,
-                summary.UploadSpeedText,
+                download,
+                upload,
                 menuHeader,
-                fromToday ? "Today:" : "Since:",
-                fromToday ? "Usage today, since midnight" : $"Usage since {fromDateText}",
+                fromToday ? "今日累计" : $"{fromDateText}起累计",
                 summary.WidgetUsageDownloadText,
                 summary.WidgetUsageUploadText));
             return;
         }
 
         apply(new MiniWidgetTexts(
-            summary.DownloadSpeedText,
-            summary.UploadSpeedText,
+            download,
+            upload,
             menuHeader,
-            "Total:",
-            "Current session",
+            "本次会话累计",
             summary.CurrentSessionDownloadText,
             summary.CurrentSessionUploadText));
     }

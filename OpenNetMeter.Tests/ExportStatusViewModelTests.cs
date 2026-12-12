@@ -16,13 +16,13 @@ public class ExportStatusViewModelTests
 
         Assert.True(status.IsVisible);
         Assert.True(status.CanReveal);
-        Assert.Equal("Exported 19 rows to", status.Message);
+        Assert.Equal("已导出 19 条记录至", status.Message);
         Assert.Equal("usage.csv", status.FileName);
         Assert.True(await WaitUntil(() => !status.IsVisible));
         Assert.False(status.CanReveal);
         Assert.False(status.RevealCommand.CanExecute(null));
         // The text is kept so the view can fade it out rather than show it blank.
-        Assert.Equal("Exported 19 rows to", status.Message);
+        Assert.Equal("已导出 19 条记录至", status.Message);
         Assert.Equal("usage.csv", status.FileName);
     }
 
@@ -64,7 +64,7 @@ public class ExportStatusViewModelTests
         await Task.Delay(ShortDelay * 4);
 
         Assert.True(status.IsVisible);
-        Assert.Equal("Exporting...", status.Message);
+        Assert.Equal("正在导出…", status.Message);
     }
 
     [Fact]

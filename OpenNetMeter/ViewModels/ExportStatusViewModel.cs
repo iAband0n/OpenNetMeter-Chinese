@@ -49,16 +49,16 @@ public sealed class ExportStatusViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public void ShowProgress() => Set("Exporting...", isError: false, path: null);
+    public void ShowProgress() => Set("正在导出…", isError: false, path: null);
 
     public void ShowSuccess(int rowCount, string path)
     {
         // The file name is shown separately (see FileName) so the view can trim it independently.
-        Set($"Exported {rowCount:N0} rows to", isError: false, path);
+        Set($"已导出 {rowCount:N0} 条记录至", isError: false, path);
         HideAfterDelay();
     }
 
-    public void ShowError() => Set("Export failed.", isError: true, path: null);
+    public void ShowError() => Set("导出失败。", isError: true, path: null);
 
     public void Clear() => Set(string.Empty, isError: false, path: null);
 

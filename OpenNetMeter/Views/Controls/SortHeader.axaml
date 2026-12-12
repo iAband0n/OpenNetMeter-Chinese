@@ -5,7 +5,7 @@
   <StackPanel Orientation="Horizontal">
     <TextBlock Text="{Binding Header, RelativeSource={RelativeSource AncestorType=ctrl:SortHeader}}"
                Foreground="{DynamicResource BrushTextHeader}"
-               FontSize="10" FontWeight="SemiBold"
+               FontSize="{DynamicResource FontSizeXs}" FontWeight="SemiBold"
                VerticalAlignment="Center" Margin="0,0,4,0"/>
     <Button Command="{Binding SortCommand, RelativeSource={RelativeSource AncestorType=ctrl:SortHeader}}"
             CommandParameter="{Binding SortKey, RelativeSource={RelativeSource AncestorType=ctrl:SortHeader}}"

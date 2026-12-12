@@ -239,6 +239,15 @@ public sealed class WindowsProcessIconService : IProcessIconService
             Complete(name, getDefaultIcon());
     }
 
+    internal static string? FindExecutablePath(string processName)
+    {
+        var name = processName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? processName[..^4] : processName;
+        if (string.IsNullOrWhiteSpace(name))
+            return null;
+
+        return SnapshotExecutablePaths(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { name }).GetValueOrDefault(name);
+    }
+
     /// <summary>
     /// One process snapshot for a whole batch: the executable path of a process for each wanted name (no extension,
     /// case-insensitive). Only the wanted processes' main modules are opened, which is the expensive part.

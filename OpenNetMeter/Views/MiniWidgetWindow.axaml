@@ -1,183 +1,205 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:vm="clr-namespace:OpenNetMeter.ViewModels"
+        xmlns:ctrl="using:OpenNetMeter.Views.Controls"
+        xmlns:vm="using:OpenNetMeter.ViewModels"
         x:Class="OpenNetMeter.Views.MiniWidgetWindow"
         x:DataType="vm:MiniWidgetViewModel"
-        Width="260"
-        Height="44"
+        Title="OpenNetMeter 网速悬浮窗"
+        SizeToContent="WidthAndHeight"
+        MinHeight="28"
         CanResize="False"
         SystemDecorations="None"
         ShowInTaskbar="False"
         Topmost="True"
         Background="Transparent"
         TransparencyLevelHint="Transparent">
-  <Design.DataContext>
-    <vm:MiniWidgetViewModel />
-  </Design.DataContext>
-
-  <Window.Resources>
-    <ResourceDictionary>
-      <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="BrushWidgetBorder" Color="#616161"/>
-          <SolidColorBrush x:Key="BrushWidgetText" Color="#F0F0F0"/>
-          <SolidColorBrush x:Key="BrushWidgetTextMuted" Color="#C8C8C8"/>
-          <SolidColorBrush x:Key="BrushPinHover" Color="#1AFFFFFF"/>
-          <SolidColorBrush x:Key="BrushPinActive" Color="#261A3A5C"/>
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="BrushWidgetBorder" Color="#C7CDD4"/>
-          <SolidColorBrush x:Key="BrushWidgetText" Color="#1F2937"/>
-          <SolidColorBrush x:Key="BrushWidgetTextMuted" Color="#6B7280"/>
-          <SolidColorBrush x:Key="BrushPinHover" Color="#14000000"/>
-          <SolidColorBrush x:Key="BrushPinActive" Color="#261A3A5C"/>
-        </ResourceDictionary>
-      </ResourceDictionary.ThemeDictionaries>
-    </ResourceDictionary>
-  </Window.Resources>
   <Window.Styles>
-    <Style Selector="TextBlock.speedValue">
-      <Setter Property="FontSize" Value="11"/>
+    <Style Selector="Grid.widgetRates.twoLines">
+      <Setter Property="RowSpacing" Value="1"/>
+    </Style>
+    <Style Selector="TextBlock.speed">
+      <Setter Property="FontSize" Value="{DynamicResource FontSizeMd}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Foreground" Value="{DynamicResource BrushWidgetText}"/>
+      <Setter Property="Foreground" Value="{DynamicResource BrushTextBody}"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
     </Style>
-    <Style Selector="TextBlock.totalLabel">
-      <Setter Property="FontSize" Value="10"/>
+    <Style Selector="TextBlock.widgetSpeed">
+      <Setter Property="FontFamily" Value="{Binding WidgetFontFamily}"/>
+      <Setter Property="FontSize" Value="{Binding WidgetFontSize}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource BrushTextBody}"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    <Style Selector="TextBlock.totalValue">
-      <Setter Property="FontSize" Value="10"/>
-      <Setter Property="Foreground" Value="{DynamicResource BrushWidgetTextMuted}"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    <Style Selector="ToggleButton.pinButton">
-      <Setter Property="Width" Value="18"/>
-      <Setter Property="Height" Value="18"/>
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource BrushWidgetText}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="2"/>
-      <Setter Property="Padding" Value="1"/>
-    </Style>
-    <Style Selector="ToggleButton.pinButton:pointerover">
-      <Setter Property="Background" Value="{DynamicResource BrushPinHover}"/>
-    </Style>
-    <Style Selector="ToggleButton.pinButton:checked">
-      <Setter Property="Background" Value="{DynamicResource BrushPinActive}"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
     </Style>
   </Window.Styles>
 
-  <Border Margin="1"
-          CornerRadius="0"
-          BorderThickness="1"
-          BorderBrush="{DynamicResource BrushWidgetBorder}"
-          Background="{Binding BackgroundColor}"
-          Padding="4,2"
-          PointerPressed="WidgetChrome_PointerPressed">
-    <Border.ContextMenu>
-      <ContextMenu>
-        <MenuItem Header="Open"
-                  Command="{Binding OpenMainWindowCommand}"/>
-        <MenuItem Header="Hide"
-                  Command="{Binding HideWidgetCommand}"/>
-        <Separator/>
-        <MenuItem Header="Current session"
-                  ToggleType="Radio"
-                  GroupName="WidgetTotal"
-                  IsChecked="{Binding IsSessionTotal, Mode=TwoWay}"/>
-        <MenuItem Header="{Binding UsageFromMenuHeader}"
-                  ToggleType="Radio"
-                  GroupName="WidgetTotal"
-                  IsChecked="{Binding IsUsageFromTotal, Mode=TwoWay}"/>
-        <MenuItem Header="Choose date…"
-                  Command="{Binding ChooseUsageFromDateCommand}"/>
-      </ContextMenu>
-    </Border.ContextMenu>
+  <Panel>
+    <Border x:Name="WidgetChrome"
+            Margin="1"
+            CornerRadius="5"
+            BorderThickness="1"
+            BorderBrush="{DynamicResource BrushBorderSubtle}"
+            Background="{Binding BackgroundColor}"
+            Padding="6,4"
+            PointerEntered="WidgetChrome_PointerEntered"
+            PointerExited="HoverArea_PointerExited"
+            PointerPressed="WidgetChrome_PointerPressed"
+            PointerMoved="WidgetChrome_PointerMoved"
+            PointerReleased="WidgetChrome_PointerReleased"
+            PointerCaptureLost="WidgetChrome_PointerCaptureLost">
+      <Border.ContextMenu>
+        <ContextMenu>
+          <MenuItem Header="打开主窗口" Command="{Binding OpenMainWindowCommand}"/>
+          <MenuItem Header="{Binding PinMenuHeader}" Command="{Binding TogglePinnedCommand}"/>
+          <MenuItem Header="隐藏悬浮窗" Command="{Binding HideWidgetCommand}"/>
+          <Separator/>
+          <MenuItem Header="本次会话"
+                    ToggleType="Radio"
+                    GroupName="WidgetTotal"
+                    IsChecked="{Binding IsSessionTotal, Mode=TwoWay}"/>
+          <MenuItem Header="{Binding UsageFromMenuHeader}"
+                    ToggleType="Radio"
+                    GroupName="WidgetTotal"
+                    IsChecked="{Binding IsUsageFromTotal, Mode=TwoWay}"/>
+          <MenuItem Header="选择起始日期…" Command="{Binding ChooseUsageFromDateCommand}"/>
+        </ContextMenu>
+      </Border.ContextMenu>
 
-    <Grid ColumnDefinitions="*,*,Auto">
-      <StackPanel Grid.Column="0"
-                  Orientation="Horizontal"
-                  Spacing="6"
-                  Margin="0,0,8,0"
-                  VerticalAlignment="Center">
-        <Border Width="20"
-                Height="24"
-                Background="{DynamicResource BrushDownload}"
-                CornerRadius="4"
-                VerticalAlignment="Center">
-          <TextBlock Text="↓"
-                     FontSize="16"
-                     FontWeight="Bold"
-                     Foreground="White"
-                     HorizontalAlignment="Center"
-                     VerticalAlignment="Center"/>
-        </Border>
-        <StackPanel Spacing="1"
-                    VerticalAlignment="Center">
-          <TextBlock Classes="speedValue"
-                     Text="{Binding DownloadSpeedText}"/>
-          <StackPanel Orientation="Horizontal"
-                      Spacing="3"
-                      Background="Transparent"
-                      ToolTip.Tip="{Binding TotalToolTip}">
-            <TextBlock Classes="totalLabel"
-                       Text="{Binding TotalLabel}"
-                       Foreground="{DynamicResource BrushDownload}"/>
-            <TextBlock Classes="totalValue"
-                       Text="{Binding TotalDownloadText}"/>
+      <Grid Classes="widgetRates" Classes.twoLines="{Binding IsTwoLine}"
+            ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="{Binding RateColumnSpacing}"
+            HorizontalAlignment="Left" VerticalAlignment="Center">
+        <StackPanel x:Name="WidgetDownload" Grid.Row="{Binding DownloadRow}" Grid.Column="{Binding DownloadColumn}"
+                    Orientation="Horizontal" Spacing="{Binding SymbolGap}"
+                    AutomationProperties.Name="下载速度">
+          <TextBlock Classes="widgetSpeed" Text="↓" Width="{DynamicResource WidgetArrowWidth}"
+                     Foreground="{DynamicResource BrushDownload}"/>
+          <StackPanel Orientation="Horizontal" Spacing="{Binding UnitGap}">
+            <Grid Width="{DynamicResource WidgetNumberWidth}">
+              <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock Classes="widgetSpeed" Text="{Binding DownloadSpeed.Number}"/>
+              </Viewbox>
+            </Grid>
+            <TextBlock Classes="widgetSpeed" Text="{Binding DownloadSpeed.Unit}"
+                       Width="{DynamicResource WidgetUnitWidth}"/>
           </StackPanel>
         </StackPanel>
-      </StackPanel>
-
-      <StackPanel Grid.Column="1"
-                  Orientation="Horizontal"
-                  Spacing="6"
-                  Margin="0,0,8,0"
-                  VerticalAlignment="Center">
-        <Border Width="20"
-                Height="24"
-                Background="{DynamicResource BrushUpload}"
-                CornerRadius="4"
-                VerticalAlignment="Center">
-          <TextBlock Text="↑"
-                     FontSize="16"
-                     FontWeight="Bold"
-                     Foreground="White"
-                     HorizontalAlignment="Center"
-                     VerticalAlignment="Center"/>
-        </Border>
-        <StackPanel Spacing="1"
-                    VerticalAlignment="Center">
-          <TextBlock Classes="speedValue"
-                     Text="{Binding UploadSpeedText}"/>
-          <StackPanel Orientation="Horizontal"
-                      Spacing="3"
-                      Background="Transparent"
-                      ToolTip.Tip="{Binding TotalToolTip}">
-            <TextBlock Classes="totalLabel"
-                       Text="{Binding TotalLabel}"
-                       Foreground="{DynamicResource BrushUpload}"/>
-            <TextBlock Classes="totalValue"
-                       Text="{Binding TotalUploadText}"/>
+        <StackPanel x:Name="WidgetUpload" Grid.Row="{Binding UploadRow}" Grid.Column="{Binding UploadColumn}"
+                    Orientation="Horizontal" Spacing="{Binding SymbolGap}"
+                    AutomationProperties.Name="上传速度">
+          <TextBlock Classes="widgetSpeed" Text="↑" Width="{DynamicResource WidgetArrowWidth}"
+                     Foreground="{DynamicResource BrushUpload}"/>
+          <StackPanel Orientation="Horizontal" Spacing="{Binding UnitGap}">
+            <Grid Width="{DynamicResource WidgetNumberWidth}">
+              <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock Classes="widgetSpeed" Text="{Binding UploadSpeed.Number}"/>
+              </Viewbox>
+            </Grid>
+            <TextBlock Classes="widgetSpeed" Text="{Binding UploadSpeed.Unit}"
+                       Width="{DynamicResource WidgetUnitWidth}"/>
           </StackPanel>
         </StackPanel>
-      </StackPanel>
+      </Grid>
+    </Border>
 
-      <ToggleButton Grid.Column="2"
-                    Classes="pinButton"
-                    Margin="2,0,0,0"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Top"
-                    IsChecked="{Binding IsPinned, Mode=TwoWay}"
-                    ToolTip.Tip="{Binding PinToolTip}">
-        <Image Source="{Binding PinIconSource}"
-               Width="12"
-               Height="12"/>
-      </ToggleButton>
-    </Grid>
-  </Border>
+    <Popup x:Name="ProcessDetailsPopup"
+           PlacementTarget="{Binding #WidgetChrome}"
+           Placement="Top"
+           PlacementConstraintAdjustment="FlipY,SlideX,SlideY"
+           Topmost="True"
+           TakesFocusFromNativeControl="False"
+           Closed="ProcessDetailsPopup_Closed">
+      <Border x:Name="ProcessDetailsChrome" Width="400" Height="340" Padding="10,8"
+              CornerRadius="8" ClipToBounds="True" BorderThickness="1"
+              Background="{DynamicResource BrushSurfacePanel}"
+              BorderBrush="{DynamicResource BrushBorderSubtle}"
+              PointerEntered="ProcessDetails_PointerEntered"
+              PointerExited="HoverArea_PointerExited"
+              KeyDown="ProcessDetails_KeyDown">
+        <Border.Styles>
+          <Style Selector="Button.processHeader">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeMd}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+          </Style>
+          <Style Selector="ListBox.processRows ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+          </Style>
+          <Style Selector="ListBox.processRows ScrollBar:vertical">
+            <Setter Property="Width" Value="16"/>
+          </Style>
+        </Border.Styles>
+        <Grid RowDefinitions="30,*,30">
+          <Border Background="{DynamicResource BrushHeaderRow}" CornerRadius="4">
+            <Grid ColumnDefinitions="*,94,94" ColumnSpacing="8" Margin="0,0,16,0">
+              <Button Classes="processHeader" Command="{Binding SortProcessesCommand}" CommandParameter="Name">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Text="名称"/>
+                  <ctrl:SortIndicatorControl ColumnName="Name" CurrentSortColumn="{Binding CurrentSortColumn}"
+                                             IsSortDescending="{Binding IsSortDescending}"/>
+                </StackPanel>
+              </Button>
+              <Button Grid.Column="1" Classes="processHeader" HorizontalContentAlignment="Right"
+                      Command="{Binding SortProcessesCommand}" CommandParameter="Download">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Text="下载速度"/>
+                  <ctrl:SortIndicatorControl ColumnName="Download" CurrentSortColumn="{Binding CurrentSortColumn}"
+                                             IsSortDescending="{Binding IsSortDescending}"/>
+                </StackPanel>
+              </Button>
+              <Button Grid.Column="2" Classes="processHeader" HorizontalContentAlignment="Right"
+                      Command="{Binding SortProcessesCommand}" CommandParameter="Upload">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <TextBlock Text="上传速度"/>
+                  <ctrl:SortIndicatorControl ColumnName="Upload" CurrentSortColumn="{Binding CurrentSortColumn}"
+                                             IsSortDescending="{Binding IsSortDescending}"/>
+                </StackPanel>
+              </Button>
+            </Grid>
+          </Border>
+
+          <ListBox Grid.Row="1" x:Name="ProcessList" Classes="processRows" ItemsSource="{Binding LiveProcesses}"
+                   AutomationProperties.Name="进程流量" Background="Transparent"
+                   BorderThickness="0" Padding="0"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   ScrollViewer.VerticalScrollBarVisibility="Visible"
+                   ScrollViewer.AllowAutoHide="False">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:MiniWidgetProcessRow">
+                <Grid ColumnDefinitions="*,94,94" ColumnSpacing="8" MinHeight="24">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding Name}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Classes="speed" Text="{Binding DownloadSpeed}"
+                             Margin="0,0,6,0" TextAlignment="Right"/>
+                  <TextBlock Grid.Column="2" Classes="speed" Text="{Binding UploadSpeed}"
+                             Margin="0,0,6,0" TextAlignment="Right"/>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Grid.Row="1" Text="暂无进程"
+                     IsVisible="{Binding !HasLiveProcesses}" IsHitTestVisible="False"
+                     VerticalAlignment="Top" Margin="6,9,0,0"
+                     Foreground="{DynamicResource BrushTextMuted}"/>
+
+          <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BrushBorderSubtle}">
+            <Grid ColumnDefinitions="*,94,94" ColumnSpacing="8" Margin="6,0,16,0">
+              <TextBlock Text="{Binding TotalCaption}" TextTrimming="CharacterEllipsis"
+                         VerticalAlignment="Center" Foreground="{DynamicResource BrushTextMuted}"/>
+              <TextBlock Grid.Column="1" Text="{Binding TotalDownloadText, StringFormat='↓ {0}'}"
+                         Margin="0,0,6,0" TextAlignment="Right" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="{Binding TotalUploadText, StringFormat='↑ {0}'}"
+                         Margin="0,0,6,0" TextAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </Popup>
+  </Panel>
 </Window>

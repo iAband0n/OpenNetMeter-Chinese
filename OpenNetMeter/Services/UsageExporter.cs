@@ -20,15 +20,16 @@ internal static class UsageExporter
 {
     public static readonly IReadOnlyList<FileTypeOption> FileTypes =
     [
-        new FileTypeOption("CSV file", "csv"),
-        new FileTypeOption("JSON file", "json"),
-        new FileTypeOption("HTML report", "html")
+        new FileTypeOption("CSV 文件", "csv"),
+        new FileTypeOption("JSON 文件", "json"),
+        new FileTypeOption("HTML 报告", "html")
     ];
 
     /// <summary>
     /// Reads the stored rows, optionally filtered by adapter and an inclusive date range.
     /// </summary>
-    public static List<UsageExportRow> ReadRows(string dbPath, string? adapter = null, DateTime? start = null, DateTime? end = null)
+    public static List<UsageExportRow> ReadRows(string dbPath, string? adapter = null, DateTime? start = null, DateTime? end = null,
+        string? exactProcessName = null)
     {
         var rows = new List<UsageExportRow>();
         if (!File.Exists(dbPath))
@@ -62,6 +63,12 @@ internal static class UsageExporter
         {
             sql.Append(" AND (d.Year * 10000 + d.Month * 100 + d.Day) <= @EndDate");
             command.Parameters.AddWithValue("@EndDate", UsageDatabase.ToDateInt(end.Value));
+        }
+
+        if (exactProcessName is not null)
+        {
+            sql.Append(" AND p.Name = @ProcessName");
+            command.Parameters.AddWithValue("@ProcessName", exactProcessName);
         }
 
         sql.Append(" ORDER BY d.Year, d.Month, d.Day, a.Name, p.Name");
@@ -133,11 +140,11 @@ internal static class UsageExporter
         long totalDownload = rows.Sum(r => r.DownloadBytes);
         long totalUpload = rows.Sum(r => r.UploadBytes);
 
-        HtmlReport.WriteDocumentStart(writer, "OpenNetMeter usage report");
+        HtmlReport.WriteDocumentStart(writer, "OpenNetMeter 用量报告");
         HtmlReport.WriteMeta(writer,
         [
-            (profiles.Count > 1 ? "Profiles" : "Profile", profiles.Count > 0 ? string.Join(", ", profiles) : "None"),
-            ("Period", FormatHtmlPeriod(rows, start, end)),
+            ("网络配置", profiles.Count > 0 ? string.Join("、", profiles) : "无"),
+            ("统计时段", FormatHtmlPeriod(rows, start, end)),
             (HtmlReport.TotalDownloadLabel, ByteSizeFormatter.FormatBytes(totalDownload)),
             (HtmlReport.TotalUploadLabel, ByteSizeFormatter.FormatBytes(totalUpload))
         ]);
@@ -150,10 +157,10 @@ internal static class UsageExporter
             writer.WriteLine("<section>");
             writer.WriteLine($"<h2>{HtmlReport.Encode(adapter.Key)}</h2>");
 
-            writer.WriteLine("<h3>By process</h3>");
+            writer.WriteLine("<h3>按进程</h3>");
             HtmlReport.WriteExpandableProcessTable(writer, SummarizeProcesses(adapter));
 
-            writer.WriteLine("<h3>By day</h3>");
+            writer.WriteLine("<h3>按日期</h3>");
             HtmlReport.WriteDayTable(writer, adapter
                 .GroupBy(r => r.Date)
                 .Select(g => (Date: g.Key, Download: g.Sum(r => r.DownloadBytes), Upload: g.Sum(r => r.UploadBytes))));
@@ -193,7 +200,7 @@ internal static class UsageExporter
         }
 
         if (first == null || last == null)
-            return "No data";
+            return "无数据";
 
         return first == last
             ? HtmlReport.FormatDate(first.Value)
@@ -204,11 +211,14 @@ internal static class UsageExporter
     /// Writes the matching rows to <paramref name="outputPath"/>; JSON if the extension is .json, an HTML report
     /// for .html or .htm, CSV otherwise. Returns the number of rows written.
     /// </summary>
-    public static Task<int> ExportAsync(string dbPath, string outputPath, string? adapter = null, DateTime? start = null, DateTime? end = null)
+    public static Task<int> ExportAsync(string dbPath, string outputPath, string? adapter = null, DateTime? start = null, DateTime? end = null,
+        string? processFilter = null)
     {
         return Task.Run(() =>
         {
             var rows = ReadRows(dbPath, adapter, start, end);
+            if (!string.IsNullOrWhiteSpace(processFilter))
+                rows.RemoveAll(row => !row.Process.Contains(processFilter, StringComparison.OrdinalIgnoreCase));
 
             WriteFileAtomically(outputPath, stream =>
             {

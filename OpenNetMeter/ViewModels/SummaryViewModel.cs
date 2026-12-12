@@ -24,6 +24,17 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
     private readonly IFileSaveDialogService fileSaveDialogService;
     private readonly IFileRevealService fileRevealService;
     private readonly Dictionary<string, SummaryProcessRowViewModel> processIndex = new(StringComparer.OrdinalIgnoreCase);
+    private SummaryProcessRowViewModel? selectedProcess;
+    private readonly ObservableCollection<SummaryProcessRowViewModel> filteredProcesses = [];
+    private string processSearchText = string.Empty;
+    private int processTopLimit;
+    private readonly HashSet<string> processIconRequests = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyCollection<string>? runningProcessNames;
+    private HashSet<string>? runningProcessKeys;
+    private Func<IReadOnlyCollection<string>>? readRunningProcesses;
+    private bool processDetailsActive;
+    private bool readingRunningProcesses;
+    private long nextRunningProcessRead;
     private readonly object pendingLock = new();
     private readonly Dictionary<string, PendingTraffic> pendingByProcess = new(StringComparer.OrdinalIgnoreCase);
     // The capture tick is the app's one clock: every batch it raises drives one UI flush. This timer is only a
@@ -47,8 +58,8 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
     /// late tick isn't answered with an extra (zero, then double) sample.
     /// </summary>
     internal const long FallbackIdleMilliseconds = 1500;
-    private string? currentSortColumn;
-    private bool sortDescending;
+    private string currentSortColumn = "CurrentDownload";
+    private bool sortDescending = true;
     private string activeAdapterName = string.Empty;
     // The adapter whose history the Usage From card, widget total and weekly trend show. Unlike
     // activeAdapterName it survives a disconnect, so those totals keep showing the last adapter's usage.
@@ -163,6 +174,41 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
         }
     }
     public ObservableCollection<SummaryProcessRowViewModel> ActiveProcesses { get; }
+    public IReadOnlyList<SummaryProcessRowViewModel> DisplayedProcesses => HasProcessFilter ? filteredProcesses : ActiveProcesses;
+
+    public string ProcessSearchText
+    {
+        get => processSearchText;
+        set
+        {
+            value ??= string.Empty;
+            if (processSearchText == value)
+                return;
+
+            var wasFiltered = HasProcessFilter;
+            processSearchText = value;
+            OnPropertyChanged(nameof(ProcessSearchText));
+            RefreshProcessFilter(wasFiltered);
+        }
+    }
+
+    public int ProcessTopLimit
+    {
+        get => processTopLimit;
+        set
+        {
+            value = Math.Clamp(value, 0, 999);
+            if (processTopLimit == value)
+                return;
+
+            var wasFiltered = HasProcessFilter;
+            processTopLimit = value;
+            OnPropertyChanged(nameof(ProcessTopLimit));
+            RefreshProcessFilter(wasFiltered);
+        }
+    }
+
+    private bool HasProcessFilter => processTopLimit > 0 || !string.IsNullOrWhiteSpace(processSearchText);
     public ICommand SortProcessesCommand { get; }
     public ICommand StartRecordingCommand { get; }
     public ICommand StopRecordingCommand { get; }
@@ -172,7 +218,7 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
 
     public SpeedHistory SpeedHistory => speedHistory;
 
-    public string? CurrentSortColumn => currentSortColumn;
+    public string CurrentSortColumn => currentSortColumn;
     public bool IsSortDescending => sortDescending;
 
     public string CurrentSessionDownloadText => ByteSizeFormatter.FormatBytes(currentSessionDownload);
@@ -184,6 +230,8 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
     public DateTime WidgetUsageFromDate => widgetUsage.FromDate;
     public string DownloadSpeedText => FormatSpeed(latestDownloadBytesPerSecond) + "ps";
     public string UploadSpeedText => FormatSpeed(latestUploadBytesPerSecond) + "ps";
+    internal long DownloadBytesPerSecond => latestDownloadBytesPerSecond;
+    internal long UploadBytesPerSecond => latestUploadBytesPerSecond;
     public int ProcessCount => ActiveProcesses.Count;
     public DateTime DateMin =>
         HistoryRetention.GetCutoff(DateMax, Properties.SettingsManager.Current.HistoryRetentionDays) ?? DateTime.MinValue;
@@ -213,11 +261,17 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
 
     public static string FormatSpeed(long bytesPerSecond)
     {
+        var (number, unit) = FormatSpeedParts(bytesPerSecond);
+        return number + unit;
+    }
+
+    internal static (string Number, string Unit) FormatSpeedParts(long bytesPerSecond)
+    {
         var useBytes = Properties.SettingsManager.Current.NetworkSpeedFormat != 0;
         var magnitude = NetworkSpeed.NormalizeMagnitude(Properties.SettingsManager.Current.NetworkSpeedMagnitude);
         var value = useBytes ? bytesPerSecond : bytesPerSecond * 8;
         var (adjustedSize, mag) = NetworkSpeed.GetAdjustedSize(value, magnitude);
-        return decimal.Round(adjustedSize, 2).ToString() + (useBytes ? NetworkSpeed.BytesSuffix(mag) : NetworkSpeed.BitsSuffix(mag));
+        return (decimal.Round(adjustedSize, 2).ToString(), useBytes ? NetworkSpeed.BytesSuffix(mag) : NetworkSpeed.BitsSuffix(mag));
     }
     
     public DateTimeOffset? SinceDate
@@ -268,6 +322,8 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
         if (!active)
             return;
 
+        ApplyProcessSort();
+        RequestRunningProcessSnapshot();
         NotifyPageValuesChanged();
         if (weeklyTrendTickCounter >= WeeklyTrendRefreshTicks)
             StartUsageReads(UsageReads.WeeklyTrend);
@@ -292,6 +348,66 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
         disposed = true;
         networkCaptureService.TrafficBatchObserved -= OnTrafficBatch;
         fallbackTimer?.Stop();
+    }
+
+    internal void SetRunningProcessSource(Func<IReadOnlyCollection<string>> readProcesses)
+    {
+        readRunningProcesses = readProcesses;
+        RequestRunningProcessSnapshot();
+    }
+
+    internal void SetProcessDetailsActive(bool active)
+    {
+        processDetailsActive = active;
+        RequestRunningProcessSnapshot();
+    }
+
+    internal void SetRunningProcessNames(IReadOnlyCollection<string> names)
+    {
+        var keys = names.Select(ProcessKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (runningProcessKeys?.SetEquals(keys) == true)
+            return;
+
+        runningProcessNames = names;
+        runningProcessKeys = keys;
+        var idleExited = processIndex.Where(entry => !runningProcessKeys.Contains(entry.Key) &&
+            entry.Value.TotalDownloadBytes == 0 && entry.Value.TotalUploadBytes == 0).Select(entry => entry.Key).ToArray();
+        foreach (var key in idleExited)
+            processIndex.Remove(key);
+        AddRunningProcessRows();
+        UpdateVisibleProcessRows();
+        WidgetStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RequestRunningProcessSnapshot()
+    {
+        if (disposed || (!uiActive && !processDetailsActive) || readingRunningProcesses ||
+            clockMilliseconds() < nextRunningProcessRead || readRunningProcesses is not { } read)
+            return;
+
+        readingRunningProcesses = true;
+        _ = ReadRunningProcessesAsync(read);
+    }
+
+    private async Task ReadRunningProcessesAsync(Func<IReadOnlyCollection<string>> read)
+    {
+        IReadOnlyCollection<string>? names = null;
+        try
+        {
+            names = await Task.Run(read).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            EventLogger.Error("Failed to list running processes", ex);
+        }
+
+        postToUi(() =>
+        {
+            readingRunningProcesses = false;
+            nextRunningProcessRead = clockMilliseconds() + 2_000;
+            if (!disposed && names is not null)
+                SetRunningProcessNames(names);
+        });
     }
 
     public void ClearOnDisconnect()
@@ -323,8 +439,12 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
         speedHistory.Clear();
         weeklyTrendTickCounter = 0;
 
+        SelectProcess(null);
         ActiveProcesses.Clear();
         processIndex.Clear();
+        processIconRequests.Clear();
+        AddRunningProcessRows();
+        UpdateVisibleProcessRows(notifyCount: false);
         if (uiActive)
             NotifyPageValuesChanged();
         if (speedActive)
@@ -521,6 +641,7 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
 
         speedHistory.Append(latestDownloadBytesPerSecond, latestUploadBytesPerSecond);
         ApplyProcessTick(pendingSnapshot);
+        RequestRunningProcessSnapshot();
 
         if (recording is { IsRunning: true })
         {
@@ -745,26 +866,17 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
     {
         var touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var kvp in pendingSnapshot)
+        foreach (var group in pendingSnapshot.GroupBy(item => ProcessKey(item.Key), StringComparer.OrdinalIgnoreCase))
         {
-            touched.Add(kvp.Key);
-
-            if (!processIndex.TryGetValue(kvp.Key, out var row))
+            touched.Add(group.Key);
+            var capturedName = group.First().Key;
+            var row = GetOrCreateProcessRow(group.Key, capturedName);
+            if (processIconRequests.Add(group.Key))
             {
-                // Resolving a process icon can take a full process snapshot, so never do it on the flush tick:
-                // the row starts with the cached/default icon and gets the real one when the background load ends.
-                var newRow = new SummaryProcessRowViewModel(kvp.Key, externalLinkService, processIconService.GetCachedIcon(kvp.Key) as IImage);
-                ProcessIconLoader.Attach(processIconService, kvp.Key, icon => newRow.Icon = icon);
-                if (!uiActive)
-                    newRow.SetUiActive(false);
-                row = newRow;
-                processIndex[kvp.Key] = row;
-                ActiveProcesses.Add(row);
-                if (uiActive)
-                    OnPropertyChanged(nameof(ProcessCount));
+                // Resolve icons lazily, since an inventory refresh can introduce many idle processes at once.
+                ProcessIconLoader.Attach(processIconService, capturedName, icon => row.Icon = icon);
             }
-
-            row.ApplyTick(kvp.Value.DownloadBytes, kvp.Value.UploadBytes);
+            row.ApplyTick(group.Sum(entry => entry.Value.DownloadBytes), group.Sum(entry => entry.Value.UploadBytes));
         }
 
         foreach (var kvp in processIndex)
@@ -772,11 +884,78 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
             if (!touched.Contains(kvp.Key))
                 kvp.Value.ResetCurrent();
         }
+
+        UpdateVisibleProcessRows();
     }
 
-    private static readonly Dictionary<string, Func<SummaryProcessRowViewModel, IComparable>> SortSelectors = new(StringComparer.Ordinal)
+    private static string ProcessKey(string name) =>
+        name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
+
+    private void AddRunningProcessRows()
     {
-        ["Name"] = p => p.ProcessName,
+        if (runningProcessNames is null)
+            return;
+
+        foreach (var name in runningProcessNames)
+            GetOrCreateProcessRow(ProcessKey(name), name);
+    }
+
+    private SummaryProcessRowViewModel GetOrCreateProcessRow(string key, string name)
+    {
+        if (!processIndex.TryGetValue(key, out var row))
+        {
+            row = new SummaryProcessRowViewModel(name, externalLinkService, processIconService.GetCachedIcon(name) as IImage);
+            row.SetUiActive(uiActive);
+            processIndex.Add(key, row);
+        }
+        return row;
+    }
+
+    private void UpdateVisibleProcessRows(bool notifyCount = true)
+    {
+        // A process that appeared between inventory reads can still have traffic in the latest capture.
+        var visible = processIndex
+            .Where(entry => runningProcessKeys is null || runningProcessKeys.Contains(entry.Key) ||
+                            entry.Value.CurrentDownloadBytes > 0 || entry.Value.CurrentUploadBytes > 0)
+            .Select(entry => entry.Value)
+            .ToHashSet();
+        var previousCount = ActiveProcesses.Count;
+        for (var index = previousCount - 1; index >= 0; index--)
+        {
+            var row = ActiveProcesses[index];
+            if (visible.Remove(row))
+                continue;
+
+            if (ReferenceEquals(row, selectedProcess))
+                SelectProcess(null);
+            ActiveProcesses.RemoveAt(index);
+        }
+        foreach (var row in visible)
+        {
+            row.SetUiActive(uiActive);
+            ActiveProcesses.Add(row);
+        }
+
+        if (uiActive)
+        {
+            ApplyProcessSort();
+            if (notifyCount && previousCount != ActiveProcesses.Count)
+                OnPropertyChanged(nameof(ProcessCount));
+        }
+    }
+
+    internal void SelectProcess(SummaryProcessRowViewModel? process)
+    {
+        if (ReferenceEquals(selectedProcess, process))
+            return;
+
+        selectedProcess?.SetSelected(false);
+        selectedProcess = process;
+        selectedProcess?.SetSelected(true);
+    }
+
+    private static readonly Dictionary<string, Func<SummaryProcessRowViewModel, long>> SpeedSortSelectors = new(StringComparer.Ordinal)
+    {
         ["CurrentDownload"] = p => p.CurrentDownloadBytes,
         ["CurrentUpload"] = p => p.CurrentUploadBytes,
         ["TotalDownload"] = p => p.TotalDownloadBytes,
@@ -785,19 +964,97 @@ public sealed class SummaryViewModel : INotifyPropertyChanged, IDisposable
 
     private void SortProcesses(string column)
     {
+        if (column != "Name" && !SpeedSortSelectors.ContainsKey(column))
+            return;
+
         sortDescending = string.Equals(currentSortColumn, column, StringComparison.Ordinal) ? !sortDescending : false;
         currentSortColumn = column;
-
         NotifySortPropertiesChanged();
+        ApplyProcessSort();
+    }
 
-        var selector = SortSelectors.GetValueOrDefault(column, SortSelectors["Name"]);
-        var sorted = sortDescending
-            ? ActiveProcesses.OrderByDescending(selector).ToList()
-            : ActiveProcesses.OrderBy(selector).ToList();
+    private void ApplyProcessSort()
+    {
+        if (ActiveProcesses.Count < 2)
+        {
+            UpdateFilteredProcesses();
+            return;
+        }
 
-        ActiveProcesses.Clear();
-        foreach (var item in sorted)
-            ActiveProcesses.Add(item);
+        IOrderedEnumerable<SummaryProcessRowViewModel> ordered;
+        if (SpeedSortSelectors.TryGetValue(currentSortColumn, out var speed))
+        {
+            // Keep completely idle rows below rows with traffic when sorting a live rate.
+            var isCurrentSpeed = currentSortColumn is "CurrentDownload" or "CurrentUpload";
+            ordered = ActiveProcesses.OrderByDescending(row =>
+                isCurrentSpeed && (row.CurrentDownloadBytes > 0 || row.CurrentUploadBytes > 0));
+            ordered = sortDescending ? ordered.ThenByDescending(speed) : ordered.ThenBy(speed);
+            ordered = ordered.ThenBy(row => row.ProcessName, StringComparer.OrdinalIgnoreCase);
+        }
+        else
+        {
+            ordered = sortDescending
+                ? ActiveProcesses.OrderByDescending(row => row.ProcessName, StringComparer.OrdinalIgnoreCase)
+                : ActiveProcesses.OrderBy(row => row.ProcessName, StringComparer.OrdinalIgnoreCase);
+        }
+
+        var sorted = ordered.ToArray();
+        for (var index = 0; index < sorted.Length; index++)
+        {
+            if (ActiveProcesses[index] != sorted[index])
+                ActiveProcesses.Move(ActiveProcesses.IndexOf(sorted[index]), index);
+        }
+        UpdateFilteredProcesses();
+    }
+
+    private void RefreshProcessFilter(bool wasFiltered)
+    {
+        UpdateFilteredProcesses();
+        if (wasFiltered != HasProcessFilter)
+            OnPropertyChanged(nameof(DisplayedProcesses));
+    }
+
+    private void UpdateFilteredProcesses()
+    {
+        if (!HasProcessFilter)
+        {
+            if (filteredProcesses.Count > 0)
+                filteredProcesses.Clear();
+            return;
+        }
+
+        var query = processSearchText.Trim();
+        IEnumerable<SummaryProcessRowViewModel> matching = ActiveProcesses.Where(row =>
+            row.ProcessName.Contains(query, StringComparison.OrdinalIgnoreCase));
+        if (processTopLimit > 0)
+        {
+            var top = matching
+                .Where(row => row.CurrentDownloadBytes > 0 || row.CurrentUploadBytes > 0)
+                .OrderByDescending(row => row.CurrentDownloadBytes + row.CurrentUploadBytes)
+                .ThenBy(row => row.ProcessName, StringComparer.OrdinalIgnoreCase)
+                .Take(processTopLimit)
+                .ToHashSet();
+            matching = ActiveProcesses.Where(top.Contains);
+        }
+
+        var ordered = matching.ToArray();
+        var members = ordered.ToHashSet();
+        for (var index = filteredProcesses.Count - 1; index >= 0; index--)
+        {
+            if (!members.Contains(filteredProcesses[index]))
+                filteredProcesses.RemoveAt(index);
+        }
+        for (var index = 0; index < ordered.Length; index++)
+        {
+            if (index < filteredProcesses.Count && filteredProcesses[index] == ordered[index])
+                continue;
+
+            var oldIndex = filteredProcesses.IndexOf(ordered[index]);
+            if (oldIndex >= 0)
+                filteredProcesses.Move(oldIndex, index);
+            else
+                filteredProcesses.Insert(index, ordered[index]);
+        }
     }
 
     private void NotifySortPropertiesChanged()
@@ -863,6 +1120,7 @@ public sealed class SummaryProcessRowViewModel : INotifyPropertyChanged
     }
 
     public string ProcessName { get; }
+    public bool IsSelected { get; private set; }
     public ICommand SearchProcessCommand { get; }
     public long CurrentDownloadBytes => currentDownloadBytes;
     public long CurrentUploadBytes => currentUploadBytes;
@@ -875,6 +1133,12 @@ public sealed class SummaryProcessRowViewModel : INotifyPropertyChanged
     public string TotalUpload => ByteSizeFormatter.FormatBytes(totalUploadBytes);
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    internal void SetSelected(bool selected)
+    {
+        IsSelected = selected;
+        OnPropertyChanged(nameof(IsSelected));
+    }
 
     /// <summary>
     /// Holds back the value change notifications while the page isn't on screen; the values themselves keep

@@ -48,7 +48,7 @@ public sealed class WindowsTrayNotificationService : ITrayNotificationService
 
             var infoData = CreateNotifyIconData(handle, balloonIcon.Handle);
             infoData.uFlags = NIF_INFO;
-            infoData.szInfo = "Minimized to system tray";
+            infoData.szInfo = "已最小化到系统托盘";
             infoData.szInfoTitle = string.Empty;
             infoData.dwInfoFlags = NIIF_NONE;
             infoData.uTimeoutOrVersion = 1000;

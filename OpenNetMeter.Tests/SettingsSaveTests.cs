@@ -38,7 +38,46 @@ public class SettingsSaveTests : IDisposable
 
         var root = Assert.IsType<JsonObject>(JsonNode.Parse(File.ReadAllText(SettingsPath)));
         Assert.Equal(SettingsManager.Current.WinWidth, root[nameof(AppSettings.WinWidth)]!.GetValue<int>());
+        Assert.Equal(SettingsManager.Current.MainFontName, root[nameof(AppSettings.MainFontName)]!.GetValue<string>());
+        Assert.Equal(SettingsManager.Current.MainFontSize, root[nameof(AppSettings.MainFontSize)]!.GetValue<int>());
+        Assert.Equal(SettingsManager.Current.SavedMainFontName, root[nameof(AppSettings.SavedMainFontName)]!.GetValue<string>());
+        Assert.Equal(SettingsManager.Current.SavedMainFontSize, root[nameof(AppSettings.SavedMainFontSize)]!.GetValue<int>());
+        Assert.Equal(SettingsManager.Current.SavedMiniWidgetFontName, root[nameof(AppSettings.SavedMiniWidgetFontName)]!.GetValue<string>());
+        Assert.Equal(SettingsManager.Current.SavedMiniWidgetFontSize, root[nameof(AppSettings.SavedMiniWidgetFontSize)]!.GetValue<int>());
+        Assert.Equal(SettingsManager.Current.MiniWidgetTwoLines, root[nameof(AppSettings.MiniWidgetTwoLines)]!.GetValue<bool>());
+        Assert.Equal(SettingsManager.Current.MiniWidgetFontName, root[nameof(AppSettings.MiniWidgetFontName)]!.GetValue<string>());
+        Assert.Equal(SettingsManager.Current.MiniWidgetFontSize, root[nameof(AppSettings.MiniWidgetFontSize)]!.GetValue<int>());
+        Assert.Equal(SettingsManager.Current.MiniWidgetSymbolGap, root[nameof(AppSettings.MiniWidgetSymbolGap)]!.GetValue<int>());
+        Assert.Equal(SettingsManager.Current.MiniWidgetUnitGap, root[nameof(AppSettings.MiniWidgetUnitGap)]!.GetValue<int>());
+        Assert.Equal(SettingsManager.Current.MiniWidgetSingleLineGap, root[nameof(AppSettings.MiniWidgetSingleLineGap)]!.GetValue<int>());
+        Assert.Equal(SettingsManager.Current.MiniWidgetUploadFirstSingleLine, root[nameof(AppSettings.MiniWidgetUploadFirstSingleLine)]!.GetValue<bool>());
+        Assert.Equal(SettingsManager.Current.MiniWidgetUploadFirstTwoLines, root[nameof(AppSettings.MiniWidgetUploadFirstTwoLines)]!.GetValue<bool>());
         Assert.Equal(SettingsManager.Current.HistoryRetentionDays, root[nameof(AppSettings.HistoryRetentionDays)]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void FontProfile_RestoresBothFontChoicesAndSizes()
+    {
+        var settings = new AppSettings
+        {
+            MainFontName = "Arial",
+            MainFontSize = 16,
+            MiniWidgetFontName = "Consolas",
+            MiniWidgetFontSize = 18
+        };
+
+        Assert.False(settings.RestoreFontProfile());
+        settings.CaptureFontProfile();
+        settings.MainFontName = "Tahoma";
+        settings.MainFontSize = 12;
+        settings.MiniWidgetFontName = "Segoe UI";
+        settings.MiniWidgetFontSize = 10;
+        settings.MiniWidgetSymbolGap = 2;
+
+        Assert.True(settings.RestoreFontProfile());
+        Assert.Equal(("Arial", 16, "Consolas", 18),
+            (settings.MainFontName, settings.MainFontSize, settings.MiniWidgetFontName, settings.MiniWidgetFontSize));
+        Assert.Equal(2, settings.MiniWidgetSymbolGap);
     }
 
     [Fact]

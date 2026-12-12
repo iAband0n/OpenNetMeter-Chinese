@@ -28,6 +28,7 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        AppTypography.Apply(this, SettingsManager.Current);
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -115,6 +116,8 @@ public partial class App : Application
 
             // Built before the widget is shown (it has no synchronous I/O) because the widget's text comes from it.
             var viewModel = new MainWindowViewModel(windowService, networkCaptureService, processIconService, externalLinkService, miniWidgetViewModel, miniWidgetService, startupRegistrationService, themeService, fileSaveDialogService, fileRevealService);
+            if (OperatingSystem.IsWindows())
+                viewModel.Summary.SetRunningProcessSource(WindowsProcessInventory.ReadNames);
             mainViewModel = viewModel;
 
             // Work that must not compete with the capture start runs once it has returned (success or not).

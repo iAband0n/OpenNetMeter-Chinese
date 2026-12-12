@@ -434,9 +434,70 @@ public class HistoryViewModelTests
 
         var expected = UsageReadQueryTests.Rows(db.Connection, UsageReadQueryTests.OldProcessTotalsSql, "WiFi", start, end);
         Assert.Equal(3, expected.Count);
-        Assert.Equal(expected, history.Rows.Select(r => $"{r.ProcessName}|{r.DownloadBytes}|{r.UploadBytes}"));
+        Assert.Equal(expected.OrderBy(row => row),
+            history.Rows.Select(r => $"{r.ProcessName}|{r.DownloadBytes}|{r.UploadBytes}").OrderBy(row => row));
         Assert.Equal(1 + 10 + 100 + 1000 + 7, history.TotalDownload);
         Assert.Equal(2 + 20 + 200 + 2000 + 8, history.TotalUpload);
+    }
+
+    [Fact]
+    public async Task FilterSortsDescendingByTheLargerDirectionTotal()
+    {
+        using var db = new TestUsageDb();
+        db.AddUsage(DateTime.Today, "Download-heavy", "a", 1, 25);
+        db.AddUsage(DateTime.Today, "Download-heavy", "z", 100, 0);
+        db.AddUsage(DateTime.Today, "Upload-heavy", "a", 25, 1);
+        db.AddUsage(DateTime.Today, "Upload-heavy", "z", 0, 100);
+        var history = Create(db);
+
+        history.Activate();
+        await history.PendingLoad;
+        Assert.Equal("Download", history.CurrentSortColumn);
+        Assert.True(history.IsSortDescending);
+        Assert.Equal(["z", "a"], history.Rows.Select(row => row.ProcessName));
+
+        history.SelectedProfile = "Upload-heavy";
+        history.FilterCommand.Execute(null);
+        await history.PendingLoad;
+        Assert.Equal("Upload", history.CurrentSortColumn);
+        Assert.True(history.IsSortDescending);
+        Assert.Equal(["z", "a"], history.Rows.Select(row => row.ProcessName));
+
+        history.SortRowsCommand.Execute("Upload");
+        Assert.False(history.IsSortDescending);
+        Assert.Equal(["a", "z"], history.Rows.Select(row => row.ProcessName));
+    }
+
+    [Fact]
+    public async Task ProcessFilterAndDailyDetailsUseTheAppliedProfileAndDateRange()
+    {
+        using var db = new TestUsageDb();
+        var today = DateTime.Today;
+        db.AddUsage(today, "WiFi", "browser", 100, 10);
+        db.AddUsage(today.AddDays(-1), "WiFi", "browser", 40, 4);
+        db.AddUsage(today, "WiFi", "browser-helper", 20, 2);
+        db.AddUsage(today, "WiFi", "other", 777, 90);
+        db.AddUsage(today, "Other", "browser", 999, 98);
+        var history = Create(db);
+        history.PreferredProfile = "WiFi";
+        history.ProcessFilterText = " BROWSER ";
+        history.Activate();
+        await history.PendingLoad;
+
+        Assert.Equal(160, history.TotalDownload);
+        Assert.Equal(["browser", "browser-helper"], history.Rows.Select(row => row.ProcessName));
+        history.DateStart = new DateTimeOffset(today);
+        await history.ShowDailyDetailsAsync(history.Rows[0]);
+        var details = Assert.IsType<HistoryDailyDetails>(history.DailyDetails);
+        Assert.Equal([100L, 40L], details.Rows.Select(row => row.DownloadBytes));
+        Assert.Equal([DateOnly.FromDateTime(today), DateOnly.FromDateTime(today.AddDays(-1))],
+            details.Rows.Select(row => row.Date));
+
+        history.FilterCommand.Execute(null);
+        await history.PendingLoad;
+        Assert.Null(history.DailyDetails);
+        await history.ShowDailyDetailsAsync(history.Rows[0]);
+        Assert.Equal(100, Assert.Single(history.DailyDetails!.Rows).DownloadBytes);
     }
 
     [Fact]

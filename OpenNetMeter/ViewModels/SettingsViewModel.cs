@@ -8,6 +8,8 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using Avalonia;
+using Avalonia.Media;
 using Avalonia.Threading;
 using OpenNetMeter.Models;
 using OpenNetMeter.Services;
@@ -19,16 +21,20 @@ namespace OpenNetMeter.ViewModels;
 
 public sealed class SettingsViewModel : INotifyPropertyChanged
 {
+    internal const string SystemFontChoice = "系统默认";
     private const string RepositoryUri = "https://github.com/Ashfaaq18/OpenNetMeter";
     private const string PrivacyPolicyUri = "https://github.com/Ashfaaq18/OpenNetMeter/blob/main/PRIVACY.md";
 
     private readonly IMiniWidgetService miniWidgetService;
+    private readonly MiniWidgetViewModel miniWidgetViewModel;
     private readonly IStartupRegistrationService startupRegistrationService;
     private readonly IExternalLinkService externalLinkService;
     private readonly IThemeService themeService;
     private readonly IFileSaveDialogService fileSaveDialogService;
     private readonly INetworkCaptureService networkCaptureService;
     private readonly Dictionary<string, string> adapterNames = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<string>? mainFontChoices;
+    private string fontProfileStatus = string.Empty;
     private AdapterChoice? selectedAdapterChoice;
     private bool isRebuildingAdapterChoices;
     private bool isPinnedAdapterMissing;
@@ -60,6 +66,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     {
         ExportStatus = new ExportStatusViewModel(fileRevealService);
         this.miniWidgetService = miniWidgetService;
+        this.miniWidgetViewModel = miniWidgetViewModel;
         this.startupRegistrationService = startupRegistrationService;
         this.externalLinkService = externalLinkService;
         this.themeService = themeService;
@@ -89,6 +96,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         OpenSupportCommand = new RelayCommand(() => this.externalLinkService.Open(ExternalLinks.SupportUri));
         ConfirmCommand = new RelayCommand(Confirm);
         CancelConfirmationCommand = new RelayCommand(CancelConfirmation);
+        SaveFontProfileCommand = new RelayCommand(SaveFontProfile);
+        RestoreFontProfileCommand = new RelayCommand(RestoreFontProfile, () => SettingsManager.Current.SavedMainFontSize > 0);
 
         // The saved theme is applied before any window exists (see App), so only changes are applied here.
         this.miniWidgetService.VisibilityChanged += SyncMiniWidgetVisibility;
@@ -184,6 +193,119 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             else
                 miniWidgetService.Hide();
             OnPropertyChanged(nameof(MiniWidgetVisible));
+        }
+    }
+
+    public bool HideMiniWidgetInFullscreen
+    {
+        get => SettingsManager.Current.MiniWidgetHideInFullscreen;
+        set
+        {
+            if (HideMiniWidgetInFullscreen == value)
+                return;
+
+            SettingsManager.Current.MiniWidgetHideInFullscreen = value;
+            SettingsManager.Save();
+            OnPropertyChanged(nameof(HideMiniWidgetInFullscreen));
+        }
+    }
+
+    public MiniWidgetViewModel WidgetAppearance => miniWidgetViewModel;
+
+    public IReadOnlyList<string> MainFontChoices => mainFontChoices ??= FontManager.Current.SystemFonts
+        .Select(font => font.Name)
+        .Prepend(MainFontChoice)
+        .Where(name => name != SystemFontChoice)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+        .Prepend(SystemFontChoice)
+        .ToArray();
+
+    public string MainFontChoice
+    {
+        get => string.IsNullOrWhiteSpace(SettingsManager.Current.MainFontName)
+            ? SystemFontChoice
+            : SettingsManager.Current.MainFontName;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value) || MainFontChoice == value)
+                return;
+            SettingsManager.Current.MainFontName = value == SystemFontChoice ? string.Empty : value;
+            SettingsManager.Save();
+            AppTypography.Apply(Application.Current, SettingsManager.Current);
+            OnPropertyChanged(nameof(MainFontChoice));
+        }
+    }
+
+    public int MainFontSize
+    {
+        get => SettingsManager.Current.MainFontSize;
+        set
+        {
+            value = Math.Clamp(value, 10, 20);
+            if (MainFontSize == value)
+                return;
+            SettingsManager.Current.MainFontSize = value;
+            SettingsManager.Save();
+            AppTypography.Apply(Application.Current, SettingsManager.Current);
+            OnPropertyChanged(nameof(MainFontSize));
+        }
+    }
+
+    public RelayCommand SaveFontProfileCommand { get; }
+    public RelayCommand RestoreFontProfileCommand { get; }
+    public string FontProfileStatus => fontProfileStatus;
+
+    private void SaveFontProfile()
+    {
+        SettingsManager.Current.CaptureFontProfile();
+        SettingsManager.Save();
+
+        fontProfileStatus = "字体配置已保存";
+        OnPropertyChanged(nameof(FontProfileStatus));
+        RestoreFontProfileCommand.RaiseCanExecuteChanged();
+    }
+
+    private void RestoreFontProfile()
+    {
+        var settings = SettingsManager.Current;
+        if (!settings.RestoreFontProfile())
+            return;
+
+        SettingsManager.Save();
+
+        AppTypography.Apply(Application.Current, settings);
+        mainFontChoices = null;
+        OnPropertyChanged(nameof(MainFontChoices));
+        OnPropertyChanged(nameof(MainFontChoice));
+        OnPropertyChanged(nameof(MainFontSize));
+        miniWidgetViewModel.NotifyFontSettingsRestored();
+        fontProfileStatus = "已恢复保存的字体配置";
+        OnPropertyChanged(nameof(FontProfileStatus));
+    }
+
+    public bool IsMiniWidgetTwoLines
+    {
+        get => miniWidgetViewModel.IsTwoLine;
+        set
+        {
+            if (miniWidgetViewModel.IsTwoLine == value)
+                return;
+            miniWidgetViewModel.IsTwoLine = value;
+            SettingsManager.Current.MiniWidgetTwoLines = value;
+            SettingsManager.Save();
+            OnPropertyChanged(nameof(IsMiniWidgetTwoLines));
+            OnPropertyChanged(nameof(IsMiniWidgetSingleLine));
+        }
+    }
+
+    public bool IsMiniWidgetSingleLine
+    {
+        get => !IsMiniWidgetTwoLines;
+        set
+        {
+            if (value)
+                IsMiniWidgetTwoLines = false;
         }
     }
 
@@ -333,7 +455,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
-    public string[] SpeedMagnitudes { get; } = ["Auto", "Kilo", "Mega", "Giga"];
+    public string[] SpeedMagnitudes { get; } = ["自动", "千（K）", "兆（M）", "吉（G）"];
 
     public int SelectedSpeedMagnitudeIndex
     {
@@ -349,7 +471,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
     }
 
-    public string[] SpeedUnits { get; } = ["bps (bits/sec)", "Bps (bytes/sec)"];
+    public string[] SpeedUnits { get; } = ["比特/秒（bps）", "字节/秒（Bps）"];
 
     public int SelectedSpeedUnitIndex
     {
@@ -453,7 +575,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         var settings = SettingsManager.Current;
         var savedId = settings.NetworkAdapterId ?? string.Empty;
 
-        var choices = new List<AdapterChoice> { new(string.Empty, "Automatic (recommended)") };
+        var choices = new List<AdapterChoice> { new(string.Empty, "自动（推荐）") };
         adapterNames.Clear();
         foreach (var adapter in adapters)
         {
@@ -469,7 +591,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         {
             var name = string.IsNullOrWhiteSpace(settings.NetworkAdapterName) ? savedId : settings.NetworkAdapterName;
             adapterNames[savedId] = name;
-            choices.Add(new AdapterChoice(savedId, isMissing ? $"{name} (not connected)" : name));
+            choices.Add(new AdapterChoice(savedId, isMissing ? $"{name}（未连接）" : name));
         }
 
         var selected = choices.FirstOrDefault(c => string.Equals(c.Id, savedId, StringComparison.OrdinalIgnoreCase)) ?? choices[0];
@@ -533,7 +655,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             }
 
             OpenConfirmation(
-                $"Usage history older than {label} will be permanently deleted.\nDo you still want to continue?",
+                $"超出 {label} 的历史用量将被永久删除。\n确定继续吗？",
                 onConfirm: () =>
                 {
                     SaveRetention(newDays);
@@ -555,9 +677,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     // Stats the database files, so it is computed when the selection changes rather than on every read.
     private static string BuildForeverRetentionWarning() =>
-        "History is never deleted, so the database keeps growing " +
-        $"(currently {ByteSizeFormatter.FormatBytes(UsageDatabase.GetDatabaseSizeBytes())}). " +
-        "Export or pick a shorter period if it gets large.";
+        "永久保留历史用量会使数据库持续增长" +
+        $"（当前大小为 {ByteSizeFormatter.FormatBytes(UsageDatabase.GetDatabaseSizeBytes())}）。" +
+        "可导出数据或缩短保留期限。";
 
     public ExportStatusViewModel ExportStatus { get; }
 
@@ -657,7 +779,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return;
 
         OpenConfirmation(
-            "Warning!!! This will delete all saved profiles.\nDo you still want to continue?",
+            "将永久删除所有网络的历史用量。\n确定继续吗？",
             onConfirm: () => DeleteAllDataConfirmed?.Invoke());
     }
 
@@ -690,7 +812,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         try
         {
             string? path = await fileSaveDialogService.PickSavePathAsync(
-                "Export usage data",
+                "导出用量数据",
                 $"OpenNetMeter-usage-{DateTime.Today:yyyyMMdd}",
                 UsageExporter.FileTypes);
             if (string.IsNullOrWhiteSpace(path))
@@ -717,7 +839,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return;
 
         IsCheckingForUpdates = true;
-        UpdateStatusMessage = "Checking for updates...";
+        UpdateStatusMessage = "正在检查更新…";
         IsUpdateAvailable = false;
         downloadUrl = string.Empty;
         string statusMessage = string.Empty;
@@ -734,22 +856,22 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 if (currentVersion != null && latestVersion > currentVersion)
                 {
                     downloadUrl = nextDownloadUrl;
-                    statusMessage = $"A new version {latestVersion} is available!";
+                    statusMessage = $"发现新版本 {latestVersion}。";
                     IsUpdateAvailable = true;
                 }
                 else
                 {
-                    statusMessage = "You have the latest version.";
+                    statusMessage = "当前已是最新版本。";
                 }
             }
             else
             {
-                statusMessage = "Error checking for updates.";
+                statusMessage = "检查更新失败。";
             }
         }
         catch (Exception ex)
         {
-            statusMessage = "Error checking for updates.";
+            statusMessage = "检查更新失败。";
             EventLogger.Error("Error checking for updates", ex);
         }
         finally
@@ -774,7 +896,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
         if (string.IsNullOrWhiteSpace(downloadUrl))
         {
-            UpdateStatusMessage = "No update download is available.";
+            UpdateStatusMessage = "当前没有可下载的更新。";
             return;
         }
 
@@ -785,7 +907,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         catch (Exception ex)
         {
             EventLogger.Error("Error launching update download URL", ex);
-            UpdateStatusMessage = "Error launching update download URL.";
+            UpdateStatusMessage = "无法打开更新下载链接。";
         }
     }
 

@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Media;
 using OpenNetMeter.ViewModels;
 
@@ -63,7 +64,7 @@ public sealed class SpeedChart : Control
             HistoryProperty, BackgroundProperty, CornerRadiusProperty,
             DownloadBrushProperty, UploadBrushProperty, FillOpacityProperty,
             GridLineBrushProperty, LabelBrushProperty, AxisNameProperty,
-            LabelFontSizeProperty, AxisNameFontSizeProperty);
+            LabelFontSizeProperty, AxisNameFontSizeProperty, TextElement.FontFamilyProperty);
     }
 
     private Window? hostWindow;
@@ -363,7 +364,7 @@ public sealed class SpeedChart : Control
 
         var gridBrush = GridLineBrush;
         var labelBrush = LabelBrush;
-        var typeface = Typeface.Default;
+        var typeface = new Typeface(TextElement.GetFontFamily(this));
         var culture = CultureInfo.CurrentCulture;
         var labelStyle = new LabelStyle(typeface, LabelFontSize, labelBrush, culture);
         var gridPen = gridBrush is null ? null : penCache.Get(GridPenSlot, gridBrush, 1);
@@ -376,11 +377,13 @@ public sealed class SpeedChart : Control
             nameBandHeight = nameText.Height + 2;
         }
 
+        var gutterWidth = GutterWidth * Math.Max(1, LabelFontSize / 10);
+        var bottomPadding = Math.Max(BottomPadding, LabelFontSize);
         var plotRect = new Rect(
-            bounds.X + GutterWidth,
+            bounds.X + gutterWidth,
             bounds.Y + nameBandHeight + TopPadding,
-            Math.Max(0, bounds.Width - GutterWidth - RightPadding),
-            Math.Max(0, bounds.Height - nameBandHeight - TopPadding - BottomPadding));
+            Math.Max(0, bounds.Width - gutterWidth - RightPadding),
+            Math.Max(0, bounds.Height - nameBandHeight - TopPadding - bottomPadding));
 
         if (plotRect.Width <= 0 || plotRect.Height <= 0)
             return;
@@ -405,7 +408,7 @@ public sealed class SpeedChart : Control
             {
                 var text = axisLabelCache.Get(i, labelsCache[i], labelStyle);
                 double textY = Math.Clamp(y - text.Height / 2, bounds.Y, Math.Max(bounds.Y, bounds.Bottom - text.Height));
-                context.DrawText(text, new Point(GutterWidth - 6 - text.Width, textY));
+                context.DrawText(text, new Point(gutterWidth - 6 - text.Width, textY));
             }
         }
 

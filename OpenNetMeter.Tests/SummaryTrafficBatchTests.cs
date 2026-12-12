@@ -97,6 +97,101 @@ public class SummaryTrafficBatchTests
     }
 
     [Fact]
+    public void CurrentDownload_DefaultSortReordersProcessesAsTrafficChanges()
+    {
+        var h = new Harness();
+        Assert.Equal("CurrentDownload", h.Summary.CurrentSortColumn);
+        Assert.True(h.Summary.IsSortDescending);
+
+        h.Capture.RaiseBatch(new ProcessTraffic("alpha-idle", 100, 0),
+            new ProcessTraffic("download", 1000, 0), new ProcessTraffic("z-small", 150, 0));
+        h.RunPosted();
+        var small = h.Summary.ActiveProcesses[1];
+        h.Summary.SelectProcess(small);
+
+        h.Capture.RaiseBatch(new ProcessTraffic("download", 1000, 0),
+            new ProcessTraffic("z-small", 3, 0), new ProcessTraffic("upload-only", 0, 3));
+        h.RunPosted();
+        Assert.Equal(["download", "z-small", "upload-only", "alpha-idle"],
+            h.Summary.ActiveProcesses.Select(row => row.ProcessName));
+        Assert.Same(small, h.Summary.ActiveProcesses[1]);
+        Assert.True(small.IsSelected);
+
+        h.Summary.SetUiActive(false);
+        h.Capture.RaiseBatch(new ProcessTraffic("alpha-idle", 10, 0), new ProcessTraffic("z-small", 70, 0));
+        h.RunPosted();
+        h.Summary.SetUiActive(true);
+        Assert.Equal(["z-small", "alpha-idle", "download", "upload-only"],
+            h.Summary.ActiveProcesses.Select(row => row.ProcessName));
+        Assert.Same(small, h.Summary.ActiveProcesses[0]);
+        Assert.True(small.IsSelected);
+
+        h.Summary.SortProcessesCommand.Execute("CurrentDownload");
+        Assert.False(h.Summary.IsSortDescending);
+        Assert.Equal(["alpha-idle", "z-small", "download", "upload-only"],
+            h.Summary.ActiveProcesses.Select(row => row.ProcessName));
+        Assert.True(small.IsSelected);
+
+        h.Summary.SelectProcess(h.Summary.ActiveProcesses[0]);
+        Assert.False(small.IsSelected);
+        Assert.Single(h.Summary.ActiveProcesses, process => process.IsSelected);
+    }
+
+    [Fact]
+    public void RunningInventoryIncludesIdleProcessesAndDropsExitedRows()
+    {
+        var h = new Harness();
+        h.Summary.SetRunningProcessNames(["Browser", "NeverNetworked", "will-exit"]);
+        Assert.Equal(["Browser", "NeverNetworked", "will-exit"],
+            h.Summary.ActiveProcesses.Select(row => row.ProcessName));
+
+        h.Capture.RaiseBatch(new ProcessTraffic("browser.exe", 70, 10),
+            new ProcessTraffic("browser", 25, 5), new ProcessTraffic("will-exit", 150, 0));
+        h.RunPosted();
+        var browser = h.Summary.ActiveProcesses[1];
+        Assert.Equal(("Browser", 95L, 15L),
+            (browser.ProcessName, browser.CurrentDownloadBytes, browser.CurrentUploadBytes));
+
+        h.Summary.SetRunningProcessNames(["Browser", "NeverNetworked", "new-idle"]);
+        h.Capture.RaiseBatch();
+        h.RunPosted();
+        Assert.Equal(["Browser", "NeverNetworked", "new-idle"],
+            h.Summary.ActiveProcesses.Select(row => row.ProcessName));
+        Assert.Equal(95, browser.TotalDownloadBytes);
+
+        h.Summary.ClearOnDisconnect();
+        Assert.Equal(3, h.Summary.ProcessCount);
+        Assert.All(h.Summary.ActiveProcesses, row => Assert.Equal(0, row.TotalDownloadBytes));
+    }
+
+    [Fact]
+    public void ProcessFilterUsesNameAndCombinedLiveSpeedWithoutChangingTheSource()
+    {
+        var h = new Harness();
+        h.Summary.SetRunningProcessNames(["Browser-alpha", "Browser-beta", "idle-browser", "Sync"]);
+        h.Capture.RaiseBatch(new ProcessTraffic("Browser-alpha", 20, 0),
+            new ProcessTraffic("Browser-beta", 1, 100), new ProcessTraffic("Sync", 200, 0));
+        h.RunPosted();
+        h.Summary.ProcessSearchText = " BROWSER ";
+        Assert.Equal(["Browser-alpha", "Browser-beta", "idle-browser"],
+            h.Summary.DisplayedProcesses.Select(row => row.ProcessName));
+
+        h.Summary.ProcessTopLimit = 1;
+        var first = Assert.Single(h.Summary.DisplayedProcesses);
+        Assert.Equal("Browser-beta", first.ProcessName);
+        h.Summary.SelectProcess(first);
+        Assert.Equal(4, h.Summary.ActiveProcesses.Count);
+
+        h.Capture.RaiseBatch(new ProcessTraffic("Browser-alpha", 5, 0));
+        h.RunPosted();
+        Assert.Equal("Browser-alpha", Assert.Single(h.Summary.DisplayedProcesses).ProcessName);
+        Assert.True(first.IsSelected);
+        h.Summary.ProcessTopLimit = 0;
+        h.Summary.ProcessSearchText = string.Empty;
+        Assert.Same(h.Summary.ActiveProcesses, h.Summary.DisplayedProcesses);
+    }
+
+    [Fact]
     public void BatchesArrivingBeforeTheQueuedFlushRuns_AreDrainedByThatOneFlush()
     {
         var h = new Harness();
