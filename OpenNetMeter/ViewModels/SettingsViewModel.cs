@@ -22,8 +22,6 @@ namespace OpenNetMeter.ViewModels;
 public sealed class SettingsViewModel : INotifyPropertyChanged
 {
     internal const string SystemFontChoice = "系统默认";
-    private const string RepositoryUri = "https://github.com/Ashfaaq18/OpenNetMeter";
-    private const string PrivacyPolicyUri = "https://github.com/Ashfaaq18/OpenNetMeter/blob/main/PRIVACY.md";
 
     private readonly IMiniWidgetService miniWidgetService;
     private readonly MiniWidgetViewModel miniWidgetViewModel;
@@ -91,8 +89,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         ExportAllCommand = new RelayCommand(async () => await ExportAllAsync());
         CheckForUpdatesCommand = new RelayCommand(async () => await CheckForUpdatesAsync());
         DownloadUpdateCommand = new RelayCommand(DownloadUpdate);
-        OpenRepositoryCommand = new RelayCommand(() => this.externalLinkService.Open(RepositoryUri));
-        OpenPrivacyPolicyCommand = new RelayCommand(() => this.externalLinkService.Open(PrivacyPolicyUri));
+        OpenRepositoryCommand = new RelayCommand(() => this.externalLinkService.Open(ExternalLinks.RepositoryUri));
+        OpenReleasesCommand = new RelayCommand(() => this.externalLinkService.Open(ExternalLinks.ReleasesUri));
+        OpenIssuesCommand = new RelayCommand(() => this.externalLinkService.Open(ExternalLinks.IssuesUri));
+        OpenUpstreamRepositoryCommand = new RelayCommand(() => this.externalLinkService.Open(ExternalLinks.UpstreamRepositoryUri));
+        OpenPrivacyPolicyCommand = new RelayCommand(() => this.externalLinkService.Open(ExternalLinks.PrivacyPolicyUri));
+        OpenLicenseCommand = new RelayCommand(() => this.externalLinkService.Open(ExternalLinks.LicenseUri));
         OpenSupportCommand = new RelayCommand(() => this.externalLinkService.Open(ExternalLinks.SupportUri));
         ConfirmCommand = new RelayCommand(Confirm);
         CancelConfirmationCommand = new RelayCommand(CancelConfirmation);
@@ -207,6 +209,20 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             SettingsManager.Current.MiniWidgetHideInFullscreen = value;
             SettingsManager.Save();
             OnPropertyChanged(nameof(HideMiniWidgetInFullscreen));
+        }
+    }
+
+    public bool HideMiniWidgetAtScreenEdge
+    {
+        get => SettingsManager.Current.MiniWidgetHideAtScreenEdge;
+        set
+        {
+            if (HideMiniWidgetAtScreenEdge == value)
+                return;
+
+            SettingsManager.Current.MiniWidgetHideAtScreenEdge = value;
+            SettingsManager.Save();
+            OnPropertyChanged(nameof(HideMiniWidgetAtScreenEdge));
         }
     }
 
@@ -753,7 +769,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public ICommand CheckForUpdatesCommand { get; }
     public ICommand DownloadUpdateCommand { get; }
     public ICommand OpenRepositoryCommand { get; }
+    public ICommand OpenReleasesCommand { get; }
+    public ICommand OpenIssuesCommand { get; }
+    public ICommand OpenUpstreamRepositoryCommand { get; }
     public ICommand OpenPrivacyPolicyCommand { get; }
+    public ICommand OpenLicenseCommand { get; }
     public ICommand OpenSupportCommand { get; }
     public ICommand ConfirmCommand { get; }
     public ICommand CancelConfirmationCommand { get; }

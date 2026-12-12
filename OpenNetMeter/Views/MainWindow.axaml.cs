@@ -220,7 +220,8 @@ public partial class MainWindow : Window
         if (!SettingsManager.Current.MainWindowPositionInitialized)
         {
             SaveWindowGeometry();
-            miniWidgetService?.ResetPosition(this);
+            if (SettingsManager.Current.MiniWidgetDockEdge == MiniWidgetDockEdge.None)
+                miniWidgetService?.ResetPosition(this);
             return;
         }
 

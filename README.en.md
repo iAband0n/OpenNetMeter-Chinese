@@ -6,7 +6,7 @@
 
 [简体中文](README.md) · English
 
-[Download Windows x64 portable edition (ZIP)](https://github.com/iAband0n/OpenNetMeter-Chinese/releases/latest/download/OpenNetMeter-Chinese-win-x64.zip) · [All releases](https://github.com/iAband0n/OpenNetMeter-Chinese/releases)
+[Download Windows x64 portable edition (EXE)](https://github.com/iAband0n/OpenNetMeter-Chinese/releases/latest/download/OpenNetMeter-Chinese-win-x64.exe) · [All releases](https://github.com/iAband0n/OpenNetMeter-Chinese/releases)
 
 OpenNetMeter is a Windows utility for monitoring network speed and data usage. This fork adds a Simplified Chinese interface, a more compact widget, and more ways to inspect per-process traffic. **All changes in this fork relative to upstream were made by AI.** The original application was created and is maintained by Ashfaaq Riphque. [Upstream OpenNetMeter](https://github.com/Ashfaaq18/OpenNetMeter)
 
@@ -16,7 +16,7 @@ OpenNetMeter is a Windows utility for monitoring network speed and data usage. T
 | --- | --- |
 | Simplified Chinese | The main interface, settings, tray menus, and HTML export reports are translated. |
 | Speed widget | Choose a one-line or two-line layout, set the upload and download order separately, and adjust the font, size, and spacing. Arrows stay on the left and the units keep their alignment as the values change. |
-| Widget interactions | Double-click to open the main window. Hover to see a scrollable list of per-process rates sortable by name, download, or upload. The widget can hide while a foreground app is fullscreen on its display and reappear on exit. |
+| Widget interactions | Double-click to open the main window. Hover to see a scrollable list of per-process rates sortable by name, download, or upload. Dock at the top, left, or right edge to slide the widget away when the pointer leaves. Hover over the remaining strip to reveal it. The widget can hide while a foreground app is fullscreen on its display and reappear on exit. |
 | Summary | See currently running processes, including idle ones. Search by process name or show the top N active processes by combined current upload and download speed. Selections and open context menus stay with their process when rows move. |
 | Process menus | Copy process names or search online from Summary and History. When the executable path is available, copy it, reveal the file in Explorer, or open its properties. |
 | History | Filter by process name and open a process's daily breakdown. Results start in descending order by the direction with the larger filtered total. |
@@ -26,7 +26,7 @@ The fork retains upstream features such as adapter selection, session totals, we
 
 ## Run and build
 
-To run the **Windows x64 portable edition**, extract the ZIP and open `OpenNetMeter.exe`. It runs without an installer or a separate .NET installation. At startup, Windows requests administrator permission for per-process traffic capture.
+Download and run `OpenNetMeter-Chinese-win-x64.exe` to use the **Windows x64 portable edition**. It runs without an installer or a separate .NET installation. At startup, Windows requests administrator permission for per-process traffic capture.
 
 Building from source requires the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). Run this command in the repository root to build a self-contained Windows x64 executable:
 

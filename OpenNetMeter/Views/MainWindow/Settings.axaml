@@ -168,6 +168,15 @@
                 <ToggleSwitch Grid.Column="1" IsChecked="{Binding HideMiniWidgetInFullscreen, Mode=TwoWay}"
                               VerticalAlignment="Center" OnContent="" OffContent="" Margin="0,0,-8,0"/>
               </Grid>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,8,0,0">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="贴边自动隐藏" Classes="settingTitle"/>
+                  <TextBlock Text="拖到屏幕上、左或右边缘，悬停窄条可展开" Classes="settingHint"/>
+                </StackPanel>
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding HideMiniWidgetAtScreenEdge, Mode=TwoWay}"
+                              AutomationProperties.Name="贴边自动隐藏" VerticalAlignment="Center"
+                              OnContent="" OffContent="" Margin="0,0,-8,0"/>
+              </Grid>
               <Border Classes="rowDivider"/>
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                 <TextBlock Text="悬浮窗布局" Classes="settingTitle" VerticalAlignment="Center"/>
@@ -427,35 +436,42 @@
         </Border>
       </Grid>
 
-      <!-- Row 3: version, links and updates -->
-      <Border Classes="settingsCard" Padding="20,12">
-        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="16">
-          <PathIcon Grid.Column="0" Width="16" Height="16" VerticalAlignment="Center"
+      <Border x:Name="ForkFooter" Classes="settingsCard" Padding="20,14">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+          <PathIcon Grid.Column="0" Width="16" Height="16" Margin="0,2,0,0" VerticalAlignment="Top"
                     Data="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z"
                     Foreground="{DynamicResource BrushTextSecondaryAlt}"/>
-          <TextBlock Grid.Column="1" Foreground="{DynamicResource BrushTextBody}" FontSize="{DynamicResource FontSizeMd}" FontWeight="SemiBold"
-                     VerticalAlignment="Center">
-            <Run Text="OpenNetMeter "/><Run Text="{Binding VersionText}"/>
-          </TextBlock>
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-            <Button Classes="linkBtn" Command="{Binding OpenRepositoryCommand}">
-              <TextBlock Text="GitHub" FontSize="{DynamicResource FontSizeSm}" Foreground="{DynamicResource BrushLink}" TextDecorations="Underline"/>
-            </Button>
-            <Button Classes="linkBtn" Command="{Binding OpenPrivacyPolicyCommand}">
-              <TextBlock Text="隐私政策" FontSize="{DynamicResource FontSizeSm}" Foreground="{DynamicResource BrushLink}" TextDecorations="Underline"/>
-            </Button>
-            <Button Classes="linkBtn" Command="{Binding OpenSupportCommand}">
-              <TextBlock Text="支持 OpenNetMeter &#x2615;" FontSize="{DynamicResource FontSizeSm}" Foreground="{DynamicResource BrushLink}" TextDecorations="Underline"/>
-            </Button>
+          <StackPanel Grid.Column="1" Spacing="5">
+            <TextBlock Foreground="{DynamicResource BrushTextBody}" FontSize="{DynamicResource FontSizeMd}"
+                       FontWeight="SemiBold" TextWrapping="Wrap">
+              <Run Text="OpenNetMeter 中文版 v"/><Run Text="{Binding VersionText}"/>
+            </TextBlock>
+            <TextBlock Text="iAband0n 的简体中文 fork · 原作者 Ashfaaq Riphque"
+                       Foreground="{DynamicResource BrushTextSecondaryAlt}" FontSize="{DynamicResource FontSizeSm}"
+                       TextWrapping="Wrap"/>
+            <WrapPanel>
+              <Button Classes="linkBtn" Margin="0,0,12,0" Command="{Binding OpenRepositoryCommand}">
+                <TextBlock Text="中文 fork" FontSize="{DynamicResource FontSizeSm}" Foreground="{DynamicResource BrushLink}" TextDecorations="Underline"/>
+              </Button>
+              <Button Classes="linkBtn" Margin="0,0,12,0" Command="{Binding OpenReleasesCommand}">
+                <TextBlock Text="发布版本" FontSize="{DynamicResource FontSizeSm}" Foreground="{DynamicResource BrushLink}" TextDecorations="Underline"/>
+              </Button>
+              <Button Classes="linkBtn" Margin="0,0,12,0" Command="{Binding OpenUpstreamRepositoryCommand}">
+                <TextBlock Text="上游项目" FontSize="{DynamicResource FontSizeSm}" Foreground="{DynamicResource BrushLink}" TextDecorations="Underline"/>
+              </Button>
+              <Button Classes="linkBtn" Command="{Binding OpenPrivacyPolicyCommand}">
+                <TextBlock Text="隐私政策" FontSize="{DynamicResource FontSizeSm}" Foreground="{DynamicResource BrushLink}" TextDecorations="Underline"/>
+              </Button>
+            </WrapPanel>
           </StackPanel>
-          <StackPanel Grid.Column="3" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right"
+          <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right"
                       IsVisible="{Binding ShowUpdateCheck}">
             <TextBlock Text="{Binding UpdateStatusMessage}" Foreground="{DynamicResource BrushTextSecondaryAlt}" FontSize="{DynamicResource FontSizeSm}"
                        TextAlignment="Right" TextWrapping="Wrap"
                        IsVisible="{Binding UpdateStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <ProgressBar IsVisible="{Binding IsCheckingForUpdates}" IsIndeterminate="True" Height="3" MinWidth="120"/>
           </StackPanel>
-          <Grid Grid.Column="4" VerticalAlignment="Center" IsVisible="{Binding ShowUpdateCheck}">
+          <Grid Grid.Column="3" VerticalAlignment="Center" IsVisible="{Binding ShowUpdateCheck}">
             <Button Classes="outlineBtn" Command="{Binding CheckForUpdatesCommand}"
                     IsVisible="{Binding !IsUpdateAvailable}">
               <StackPanel Orientation="Horizontal" Spacing="8">

@@ -1,3 +1,5 @@
+using OpenNetMeter.Utilities;
+
 namespace OpenNetMeter.Properties;
 
 public class AppSettings
@@ -20,6 +22,7 @@ public class AppSettings
     public int SavedMiniWidgetFontSize { get; set; } = 12;
     public bool MiniWidgetVisibility { get; set; } = true;
     public bool MiniWidgetHideInFullscreen { get; set; } = true;
+    public bool MiniWidgetHideAtScreenEdge { get; set; } = true;
     public bool MiniWidgetTwoLines { get; set; }
     public string MiniWidgetFontName { get; set; } = "Consolas";
     public int MiniWidgetFontSize { get; set; } = 12;
@@ -32,6 +35,7 @@ public class AppSettings
     public int MiniWidgetPosX { get; set; }
     public int MiniWidgetPosY { get; set; }
     public bool MiniWidgetPositionInitialized { get; set; }
+    internal MiniWidgetDockEdge MiniWidgetDockEdge { get; set; }
     public int MiniWidgetTransparentSlider { get; set; } = 0;
     // What the widget's total shows: 0 = current session, 1 = usage since MiniWidgetUsageFromDate.
     public int MiniWidgetTotalMode { get; set; } = 0;

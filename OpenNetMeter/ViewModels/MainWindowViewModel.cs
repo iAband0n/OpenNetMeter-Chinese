@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Avalonia.Threading;
@@ -16,11 +15,8 @@ namespace OpenNetMeter.ViewModels;
 
 public sealed class MainWindowViewModel : MainShellTabsViewModel, IDisposable
 {
-    private const string AboutRepositoryUri = "https://github.com/Ashfaaq18/OpenNetMeter";
-
     private readonly IWindowService windowService;
     private readonly INetworkCaptureService networkCaptureService;
-    private readonly IExternalLinkService externalLinkService;
     private readonly MiniWidgetViewModel miniWidget;
     private readonly MiniWidgetSync miniWidgetSync;
     private readonly SummaryActivityGate summaryActivity;
@@ -47,7 +43,6 @@ public sealed class MainWindowViewModel : MainShellTabsViewModel, IDisposable
     {
         this.windowService = windowService;
         this.networkCaptureService = networkCaptureService;
-        this.externalLinkService = externalLinkService;
         this.miniWidget = miniWidget;
 
         Summary = new SummaryViewModel(this.networkCaptureService, processIconService, externalLinkService, fileSaveDialogService, fileRevealService);
@@ -82,8 +77,6 @@ public sealed class MainWindowViewModel : MainShellTabsViewModel, IDisposable
 
         AboutCommand = new RelayCommand(() => IsAboutOpen = true);
         CloseAboutCommand = new RelayCommand(() => IsAboutOpen = false);
-        OpenAboutRepositoryCommand = new RelayCommand(() => this.externalLinkService.Open(AboutRepositoryUri));
-        OpenAboutSupportCommand = new RelayCommand(() => this.externalLinkService.Open(ExternalLinks.SupportUri));
         MinimizeWindowCommand = new RelayCommand(() => this.windowService.MinimizeMainWindow());
         CloseWindowCommand = new RelayCommand(() => this.windowService.CloseMainWindow());
 
@@ -95,14 +88,10 @@ public sealed class MainWindowViewModel : MainShellTabsViewModel, IDisposable
     public SummaryViewModel Summary { get; }
     public HistoryViewModel History { get; }
     public SettingsViewModel Settings { get; }
-    public string AboutVersionText { get; } = $"版本 {Assembly.GetExecutingAssembly()?.GetName().Version}";
-    public string AboutRepositoryUrl { get; } = AboutRepositoryUri;
 
     public ICommand SwitchTabCommand { get; }
     public ICommand AboutCommand { get; }
     public ICommand CloseAboutCommand { get; }
-    public ICommand OpenAboutRepositoryCommand { get; }
-    public ICommand OpenAboutSupportCommand { get; }
     public ICommand MinimizeWindowCommand { get; }
     public ICommand CloseWindowCommand { get; }
 

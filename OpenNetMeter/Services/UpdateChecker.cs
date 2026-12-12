@@ -2,17 +2,20 @@ using System;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
+using OpenNetMeter.Utilities;
 
 namespace OpenNetMeter.Services;
 
 public static class UpdateChecker
 {
+    private const string PortableAssetName = "OpenNetMeter-Chinese-win-x64.exe";
+
     public static async Task<(Version? latestVersion, string? downloadUrl)> CheckForUpdatesAsync()
     {
         using var client = new HttpClient();
-        client.DefaultRequestHeaders.Add("User-Agent", "OpenNetMeter");
+        client.DefaultRequestHeaders.Add("User-Agent", "OpenNetMeter-Chinese");
 
-        using var response = await client.GetAsync($"https://api.github.com/repos/Ashfaaq18/OpenNetMeter/releases/latest");
+        using var response = await client.GetAsync($"https://api.github.com/repos/{ExternalLinks.ForkRepository}/releases/latest");
         if (!response.IsSuccessStatusCode)
         {
             return (null, null);
@@ -44,19 +47,18 @@ public static class UpdateChecker
             return (null, null);
         }
 
-        string? downloadUrl = null;
         if (root.TryGetProperty("assets", out JsonElement assetsElement) &&
-            assetsElement.ValueKind == JsonValueKind.Array &&
-            assetsElement.GetArrayLength() > 0)
+            assetsElement.ValueKind == JsonValueKind.Array)
         {
-            JsonElement firstAsset = assetsElement[0];
-            if (firstAsset.TryGetProperty("browser_download_url", out JsonElement downloadUrlElement))
+            foreach (var asset in assetsElement.EnumerateArray())
             {
-                downloadUrl = downloadUrlElement.GetString();
+                if (asset.TryGetProperty("name", out var name) && name.ValueEquals(PortableAssetName) &&
+                    asset.TryGetProperty("browser_download_url", out var downloadUrl))
+                    return (latestVersion, downloadUrl.GetString());
             }
         }
 
-        return (latestVersion, downloadUrl);
+        return (latestVersion, null);
     }
 }
 

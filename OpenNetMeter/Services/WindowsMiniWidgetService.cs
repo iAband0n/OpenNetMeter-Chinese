@@ -1,6 +1,8 @@
 using System;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using OpenNetMeter.ViewModels;
 using OpenNetMeter.Views;
@@ -16,10 +18,12 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
     private readonly MiniWidgetViewModel viewModel;
     private readonly MiniWidgetWindow window;
     private readonly WindowsWidgetZOrderHelper zOrderHelper;
-    private readonly DispatcherTimer fullscreenTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer visibilityTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private bool requestedVisible;
     private bool positionTrackingEnabled;
     private bool restoringPosition;
+    private MiniWidgetDockEdge dockEdge;
+    private PixelPoint dockAnchor;
 
     public event Action<bool>? VisibilityChanged;
 
@@ -38,7 +42,9 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
         window.Opened += Window_Opened;
         window.PositionChanged += Window_PositionChanged;
         window.SizeChanged += Window_SizeChanged;
-        fullscreenTimer.Tick += (_, _) => RefreshVisibility();
+        window.DragCompleted += Window_DragCompleted;
+        window.EdgeTabHovered += Window_EdgeTabHovered;
+        visibilityTimer.Tick += (_, _) => RefreshVisibility();
     }
 
     public void Show()
@@ -49,7 +55,7 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
                 RestoreSavedPosition();
             requestedVisible = true;
             RefreshVisibility();
-            fullscreenTimer.Start();
+            visibilityTimer.Start();
             VisibilityChanged?.Invoke(true);
         }
         catch (Exception ex)
@@ -63,7 +69,7 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
         try
         {
             requestedVisible = false;
-            fullscreenTimer.Stop();
+            visibilityTimer.Stop();
             HideWindow();
             VisibilityChanged?.Invoke(false);
         }
@@ -80,24 +86,42 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
 
         try
         {
-            var screen = window.IsVisible
-                ? window.Screens.ScreenFromWindow(window)
-                : window.Screens.ScreenFromPoint(window.Position);
-            screen ??= window.Screens.Primary;
+            var screen = GetWidgetScreen();
+            if (dockEdge != MiniWidgetDockEdge.None && !SettingsManager.Current.MiniWidgetHideAtScreenEdge)
+            {
+                var size = window.SetDockCollapsed(dockEdge, false);
+                if (screen is not null)
+                    PositionOnScreen(screen, size);
+                dockEdge = MiniWidgetDockEdge.None;
+                SaveWindowPosition();
+            }
+
             if (SettingsManager.Current.MiniWidgetHideInFullscreen &&
                 screen is not null && WindowsFullscreenWindow.CoversScreen(screen.Bounds))
             {
                 HideWindow();
+                return;
             }
-            else if (!window.IsVisible)
+
+            if (!window.IsVisible)
             {
+                if (dockEdge != MiniWidgetDockEdge.None && screen is not null)
+                    SetDockCollapsed(screen, true);
                 window.Show();
                 zOrderHelper.Start();
             }
+
+            if (dockEdge == MiniWidgetDockEdge.None || screen is null || window.IsDragging)
+                return;
+
+            if (!window.IsDockCollapsed && !window.KeepsDockOpen && !IsCursorOverWidget())
+                SetDockCollapsed(screen, true, animate: true);
+            else
+                PositionOnScreen(screen, window.ClientSize);
         }
         catch (Exception ex)
         {
-            EventLogger.Error("Failed to update mini widget fullscreen visibility", ex);
+            EventLogger.Error("Failed to update mini widget visibility", ex);
         }
     }
 
@@ -105,7 +129,7 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
     {
         if (window.IsVisible)
         {
-            window.CloseProcessDetails();
+            window.PrepareToHide();
             window.Hide();
         }
         zOrderHelper.Stop();
@@ -122,13 +146,12 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
         {
             restoringPosition = true;
 
-            var mainWidth = Math.Max(1, (int)Math.Round(mainWindow.Bounds.Width));
-            var mainHeight = Math.Max(1, (int)Math.Round(mainWindow.Bounds.Height));
-            var widgetWidth = Math.Max(1, (int)Math.Round(window.Bounds.Width > 0 ? window.Bounds.Width : window.Width));
-            var widgetHeight = Math.Max(1, (int)Math.Round(window.Bounds.Height > 0 ? window.Bounds.Height : window.Height));
+            dockEdge = MiniWidgetDockEdge.None;
+            var mainSize = PixelSize.FromSize(mainWindow.Bounds.Size, mainWindow.RenderScaling);
+            var widgetSize = PixelSize.FromSize(window.SetDockCollapsed(dockEdge, false), window.RenderScaling);
 
-            var x = mainWindow.Position.X + (mainWidth / 2) - (widgetWidth / 2);
-            var y = mainWindow.Position.Y + (mainHeight / 2) - (widgetHeight / 2);
+            var x = mainWindow.Position.X + (mainSize.Width - widgetSize.Width) / 2;
+            var y = mainWindow.Position.Y + (mainSize.Height - widgetSize.Height) / 2;
 
             window.Position = new PixelPoint(x, y);
             SaveWindowPosition();
@@ -147,7 +170,8 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
     {
         try
         {
-            if (!SettingsManager.Current.MiniWidgetPositionInitialized || !IsWindowInBounds(window))
+            if (!SettingsManager.Current.MiniWidgetPositionInitialized ||
+                (dockEdge == MiniWidgetDockEdge.None && !IsWindowInBounds(window)))
                 ResetPosition(mainWindow);
         }
         catch (Exception ex)
@@ -161,7 +185,7 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
         try
         {
             requestedVisible = false;
-            fullscreenTimer.Stop();
+            visibilityTimer.Stop();
             zOrderHelper.Dispose();
             window.Close();
         }
@@ -192,7 +216,10 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
         try
         {
             restoringPosition = true;
-            window.Position = new PixelPoint(SettingsManager.Current.MiniWidgetPosX, SettingsManager.Current.MiniWidgetPosY);
+            var settings = SettingsManager.Current;
+            dockEdge = settings.MiniWidgetDockEdge;
+            dockAnchor = new PixelPoint(settings.MiniWidgetPosX, settings.MiniWidgetPosY);
+            window.Position = dockAnchor;
         }
         catch (Exception ex)
         {
@@ -222,7 +249,7 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
 
     private void Window_PositionChanged(object? sender, PixelPointEventArgs e)
     {
-        if (restoringPosition || !positionTrackingEnabled)
+        if (restoringPosition || !positionTrackingEnabled || window.IsDragging || dockEdge != MiniWidgetDockEdge.None)
             return;
 
         try
@@ -237,26 +264,97 @@ public sealed class WindowsMiniWidgetService : IMiniWidgetService
 
     private void Window_SizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        if (!positionTrackingEnabled || restoringPosition || !window.IsVisible ||
-            window.Screens.ScreenFromWindow(window) is not { } screen)
+        if (!positionTrackingEnabled || restoringPosition || !window.IsVisible || window.IsDragging ||
+            GetWidgetScreen() is not { } screen)
             return;
 
-        var area = screen.Bounds;
-        var size = PixelSize.FromSize(e.NewSize, window.RenderScaling);
-        var position = new PixelPoint(
-            Math.Clamp(window.Position.X, area.X, Math.Max(area.X, area.Right - size.Width)),
-            Math.Clamp(window.Position.Y, area.Y, Math.Max(area.Y, area.Bottom - size.Height)));
+        PositionOnScreen(screen, e.NewSize);
+    }
+
+    private void Window_DragCompleted()
+    {
+        if (!window.IsVisible || window.Screens.ScreenFromWindow(window) is not { } screen)
+            return;
+
+        var size = PixelSize.FromSize(window.ClientSize, window.RenderScaling);
+        var bounds = new PixelRect(window.Position, size);
+        var snapDistance = (int)Math.Ceiling(12 * window.RenderScaling);
+        dockEdge = SettingsManager.Current.MiniWidgetHideAtScreenEdge
+            ? MiniWidgetDock.FindEdge(bounds, screen.Bounds, snapDistance)
+            : MiniWidgetDockEdge.None;
+        if (dockEdge != MiniWidgetDockEdge.None)
+        {
+            dockAnchor = MiniWidgetDock.GetPosition(screen.Bounds, window.Position, size, dockEdge);
+            window.Position = dockAnchor;
+        }
+        SaveWindowPosition();
+    }
+
+    private void Window_EdgeTabHovered()
+    {
+        if (dockEdge != MiniWidgetDockEdge.None && window.IsDockCollapsed && GetWidgetScreen() is { } screen)
+            SetDockCollapsed(screen, false, animate: true);
+    }
+
+    private Screen? GetWidgetScreen()
+    {
+        var screen = dockEdge != MiniWidgetDockEdge.None && !window.IsDragging
+            ? window.Screens.ScreenFromPoint(dockAnchor)
+            : window.IsVisible
+                ? window.Screens.ScreenFromWindow(window)
+                : window.Screens.ScreenFromPoint(window.Position);
+        return screen ?? window.Screens.Primary;
+    }
+
+    private void SetDockCollapsed(Screen screen, bool collapsed, bool animate = false)
+    {
+        var size = window.SetDockCollapsed(dockEdge, collapsed, animate);
+        PositionOnScreen(screen, size);
+    }
+
+    private void PositionOnScreen(Screen screen, Size size)
+    {
+        if (size.Width <= 0 || size.Height <= 0)
+            return;
+
+        var anchor = dockEdge == MiniWidgetDockEdge.None ? window.Position : dockAnchor;
+        var position = MiniWidgetDock.GetPosition(screen.Bounds, anchor,
+            PixelSize.FromSize(size, window.RenderScaling), dockEdge);
         if (position != window.Position)
             window.Position = position;
     }
 
+    private bool IsCursorOverWidget()
+    {
+        var bounds = new PixelRect(window.Position, PixelSize.FromSize(window.ClientSize, window.RenderScaling));
+        return GetCursorPos(out var cursor) && bounds.Contains(new PixelPoint(cursor.X, cursor.Y));
+    }
+
     private void SaveWindowPosition()
     {
-        SettingsManager.Current.MiniWidgetPosX = window.Position.X;
-        SettingsManager.Current.MiniWidgetPosY = window.Position.Y;
-        SettingsManager.Current.MiniWidgetPositionInitialized = true;
+        var settings = SettingsManager.Current;
+        var position = dockEdge == MiniWidgetDockEdge.None ? window.Position : dockAnchor;
+        if (settings.MiniWidgetPositionInitialized && settings.MiniWidgetPosX == position.X &&
+            settings.MiniWidgetPosY == position.Y && settings.MiniWidgetDockEdge == dockEdge)
+            return;
+
+        settings.MiniWidgetPosX = position.X;
+        settings.MiniWidgetPosY = position.Y;
+        settings.MiniWidgetDockEdge = dockEdge;
+        settings.MiniWidgetPositionInitialized = true;
         SettingsManager.Save();
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CursorPoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out CursorPoint point);
 
     private static bool IsWindowInBounds(Window target)
     {

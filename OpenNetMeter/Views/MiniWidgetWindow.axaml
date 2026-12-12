@@ -6,7 +6,6 @@
         x:DataType="vm:MiniWidgetViewModel"
         Title="OpenNetMeter 网速悬浮窗"
         SizeToContent="WidthAndHeight"
-        MinHeight="28"
         CanResize="False"
         SystemDecorations="None"
         ShowInTaskbar="False"
@@ -34,9 +33,16 @@
     </Style>
   </Window.Styles>
 
-  <Panel>
+  <Panel ClipToBounds="True">
+    <Border x:Name="EdgeTab" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="False"
+            CornerRadius="2" Background="{Binding BackgroundColor}"
+            BorderThickness="1" BorderBrush="{DynamicResource BrushBorderSubtle}"
+            AutomationProperties.Name="展开网速悬浮窗"
+            PointerEntered="EdgeTab_PointerEntered"/>
+
     <Border x:Name="WidgetChrome"
             Margin="1"
+            MinHeight="26"
             CornerRadius="5"
             BorderThickness="1"
             BorderBrush="{DynamicResource BrushBorderSubtle}"

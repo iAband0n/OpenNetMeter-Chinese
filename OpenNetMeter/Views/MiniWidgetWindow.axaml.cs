@@ -1,26 +1,37 @@
 using System;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using OpenNetMeter.Utilities;
 using OpenNetMeter.ViewModels;
 
 namespace OpenNetMeter.Views;
 
 public partial class MiniWidgetWindow : Window
 {
+    private const double DockSlideMilliseconds = 180;
     private readonly Border widgetChrome;
+    private readonly Border edgeTab;
     private readonly Border processDetailsChrome;
     private readonly Popup processDetailsPopup;
     private readonly DispatcherTimer openTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private readonly DispatcherTimer closeTimer = new() { Interval = TimeSpan.FromMilliseconds(230) };
+    private readonly DispatcherTimer dockSlideTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
+    private readonly TranslateTransform dockTranslation = new();
+    private Vector hiddenOffset;
+    private double hiddenFraction;
+    private double slideStartFraction;
+    private long slideStartTime;
     private IPointer? exitingPointer;
     private MiniWidgetViewModel? appearance;
     private IPointer? dragPointer;
@@ -28,22 +39,105 @@ public partial class MiniWidgetWindow : Window
     private PixelPoint windowOrigin;
     private bool lastPressMovedWindow;
 
+    internal event Action? DragCompleted;
+    internal event Action? EdgeTabHovered;
+
+    internal bool IsDragging => dragPointer is not null;
+    internal bool IsDockCollapsed { get; private set; }
+    internal bool KeepsDockOpen => IsDragging || processDetailsPopup.IsOpen || widgetChrome.ContextMenu?.IsOpen == true;
+
     public MiniWidgetWindow()
     {
         InitializeComponent();
         widgetChrome = this.FindControl<Border>("WidgetChrome")!;
+        edgeTab = this.FindControl<Border>("EdgeTab")!;
         processDetailsChrome = this.FindControl<Border>("ProcessDetailsChrome")!;
         processDetailsPopup = this.FindControl<Popup>("ProcessDetailsPopup")!;
+        widgetChrome.RenderTransform = dockTranslation;
         openTimer.Tick += OpenTimer_Tick;
         closeTimer.Tick += CloseTimer_Tick;
+        dockSlideTimer.Tick += DockSlideTimer_Tick;
     }
 
-    internal void CloseProcessDetails()
+    private void CloseProcessDetails()
     {
         openTimer.Stop();
         closeTimer.Stop();
         exitingPointer = null;
         processDetailsPopup.IsOpen = false;
+    }
+
+    internal void PrepareToHide()
+    {
+        FinishDockSlide();
+        ReleaseDrag();
+        CloseProcessDetails();
+        widgetChrome.ContextMenu?.Close();
+    }
+
+    internal Size SetDockCollapsed(MiniWidgetDockEdge edge, bool collapsed, bool animate = false)
+    {
+        IsDockCollapsed = collapsed;
+        if (collapsed)
+            CloseProcessDetails();
+
+        widgetChrome.IsVisible = true;
+        widgetChrome.Measure(Size.Infinity);
+        var size = widgetChrome.DesiredSize;
+        var tabSize = MiniWidgetDock.GetTabSize(size, edge);
+        edgeTab.Width = tabSize.Width;
+        edgeTab.Height = tabSize.Height;
+        edgeTab.HorizontalAlignment = edge == MiniWidgetDockEdge.Right ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        hiddenOffset = MiniWidgetDock.GetSlideOffset(size, edge);
+        widgetChrome.IsHitTestVisible = !collapsed;
+
+        if (!animate || !IsVisible || hiddenFraction == (collapsed ? 1 : 0))
+        {
+            FinishDockSlide();
+            if (!collapsed)
+                return size;
+
+            edgeTab.Measure(Size.Infinity);
+            return edgeTab.DesiredSize;
+        }
+
+        // Keep an expanded, clipped viewport throughout the slide. SizeToContent shrinks it to the tab at the end.
+        edgeTab.IsVisible = true;
+        slideStartFraction = hiddenFraction;
+        slideStartTime = Stopwatch.GetTimestamp();
+        ApplyDockOffset(slideStartFraction);
+        dockSlideTimer.Start();
+        return size;
+    }
+
+    private void DockSlideTimer_Tick(object? sender, EventArgs e)
+    {
+        var target = IsDockCollapsed ? 1 : 0;
+        var duration = DockSlideMilliseconds * Math.Abs(target - slideStartFraction);
+        var progress = Stopwatch.GetElapsedTime(slideStartTime).TotalMilliseconds / duration;
+        if (progress >= 1)
+        {
+            FinishDockSlide();
+            return;
+        }
+
+        var eased = progress * progress * (3 - 2 * progress);
+        ApplyDockOffset(slideStartFraction + (target - slideStartFraction) * eased);
+    }
+
+    private void FinishDockSlide()
+    {
+        dockSlideTimer.Stop();
+        ApplyDockOffset(IsDockCollapsed ? 1 : 0);
+        widgetChrome.IsVisible = !IsDockCollapsed;
+        edgeTab.IsVisible = IsDockCollapsed;
+    }
+
+    private void ApplyDockOffset(double fraction)
+    {
+        hiddenFraction = fraction;
+        dockTranslation.X = hiddenOffset.X * fraction;
+        dockTranslation.Y = hiddenOffset.Y * fraction;
     }
 
     private void InitializeComponent()
@@ -53,6 +147,7 @@ public partial class MiniWidgetWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        dockSlideTimer.Stop();
         CloseProcessDetails();
         ReleaseDrag();
         if (appearance is not null)
@@ -105,9 +200,11 @@ public partial class MiniWidgetWindow : Window
     private void WidgetChrome_PointerEntered(object? sender, PointerEventArgs e)
     {
         closeTimer.Stop();
-        if (!processDetailsPopup.IsOpen && widgetChrome.ContextMenu?.IsOpen != true)
+        if (!IsDragging && !processDetailsPopup.IsOpen && widgetChrome.ContextMenu?.IsOpen != true)
             openTimer.Start();
     }
+
+    private void EdgeTab_PointerEntered(object? sender, PointerEventArgs e) => EdgeTabHovered?.Invoke();
 
     private void ProcessDetails_PointerEntered(object? sender, PointerEventArgs e)
     {
@@ -128,7 +225,7 @@ public partial class MiniWidgetWindow : Window
     private void OpenTimer_Tick(object? sender, EventArgs e)
     {
         openTimer.Stop();
-        if (!IsVisible || !widgetChrome.IsPointerOver || widgetChrome.ContextMenu?.IsOpen == true ||
+        if (!IsVisible || IsDragging || !widgetChrome.IsPointerOver || widgetChrome.ContextMenu?.IsOpen == true ||
             DataContext is not MiniWidgetViewModel viewModel)
             return;
 
@@ -170,6 +267,8 @@ public partial class MiniWidgetWindow : Window
 
     private void WidgetChrome_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (dockSlideTimer.IsEnabled)
+            FinishDockSlide();
         CloseProcessDetails();
         if (e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed ||
             DataContext is not MiniWidgetViewModel viewModel)
@@ -202,7 +301,7 @@ public partial class MiniWidgetWindow : Window
 
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
-            ReleaseDrag();
+            FinishDrag();
             return;
         }
 
@@ -220,13 +319,20 @@ public partial class MiniWidgetWindow : Window
     private void WidgetChrome_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (dragPointer == e.Pointer && e.InitialPressMouseButton == MouseButton.Left)
-            ReleaseDrag();
+            FinishDrag();
     }
 
     private void WidgetChrome_PointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
         if (dragPointer == e.Pointer)
-            dragPointer = null;
+            FinishDrag();
+    }
+
+    private void FinishDrag()
+    {
+        ReleaseDrag();
+        if (lastPressMovedWindow)
+            DragCompleted?.Invoke();
     }
 
     private void ReleaseDrag()

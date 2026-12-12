@@ -44,6 +44,8 @@ public class SettingsSaveTests : IDisposable
         Assert.Equal(SettingsManager.Current.SavedMainFontSize, root[nameof(AppSettings.SavedMainFontSize)]!.GetValue<int>());
         Assert.Equal(SettingsManager.Current.SavedMiniWidgetFontName, root[nameof(AppSettings.SavedMiniWidgetFontName)]!.GetValue<string>());
         Assert.Equal(SettingsManager.Current.SavedMiniWidgetFontSize, root[nameof(AppSettings.SavedMiniWidgetFontSize)]!.GetValue<int>());
+        Assert.Equal(SettingsManager.Current.MiniWidgetHideAtScreenEdge, root[nameof(AppSettings.MiniWidgetHideAtScreenEdge)]!.GetValue<bool>());
+        Assert.Equal((int)SettingsManager.Current.MiniWidgetDockEdge, root[nameof(AppSettings.MiniWidgetDockEdge)]!.GetValue<int>());
         Assert.Equal(SettingsManager.Current.MiniWidgetTwoLines, root[nameof(AppSettings.MiniWidgetTwoLines)]!.GetValue<bool>());
         Assert.Equal(SettingsManager.Current.MiniWidgetFontName, root[nameof(AppSettings.MiniWidgetFontName)]!.GetValue<string>());
         Assert.Equal(SettingsManager.Current.MiniWidgetFontSize, root[nameof(AppSettings.MiniWidgetFontSize)]!.GetValue<int>());

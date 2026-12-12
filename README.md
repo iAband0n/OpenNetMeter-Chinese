@@ -6,7 +6,7 @@
 
 简体中文 · [English](README.en.md)
 
-[下载 Windows x64 便携版（ZIP）](https://github.com/iAband0n/OpenNetMeter-Chinese/releases/latest/download/OpenNetMeter-Chinese-win-x64.zip) · [历史版本](https://github.com/iAband0n/OpenNetMeter-Chinese/releases)
+[下载 Windows x64 便携版（EXE）](https://github.com/iAband0n/OpenNetMeter-Chinese/releases/latest/download/OpenNetMeter-Chinese-win-x64.exe) · [历史版本](https://github.com/iAband0n/OpenNetMeter-Chinese/releases)
 
 OpenNetMeter 是一款 Windows 网速和流量监控工具。这个 fork 在原版基础上增加了简体中文界面，以及更紧凑的悬浮窗和按进程查看流量的功能。**本 fork 相对于上游的改动均由 AI 完成。** 原版由 Ashfaaq Riphque 开发和维护。 [原版 OpenNetMeter](https://github.com/Ashfaaq18/OpenNetMeter)
 
@@ -16,7 +16,7 @@ OpenNetMeter 是一款 Windows 网速和流量监控工具。这个 fork 在原�
 | --- | --- |
 | 简体中文 | 汉化主界面、设置、托盘菜单和 HTML 导出报告。 |
 | 网速悬浮窗 | 支持单行和双行布局，分别设置上下行顺序，可调整字体、字号和间距。箭头靠左，数字后面的单位保持对齐。 |
-| 悬浮窗交互 | 双击打开主界面。悬停查看进程网速，可滚动并按名称、下载或上传速度排序。悬浮窗所在屏幕有全屏前台应用时可自动隐藏，退出全屏后恢复。 |
+| 悬浮窗交互 | 双击打开主界面。悬停查看进程网速，可滚动并按名称、下载或上传速度排序。可贴屏幕上、左、右三侧，鼠标移开后滑入边缘，悬停窄条时滑出。悬浮窗所在屏幕有全屏前台应用时可自动隐藏，退出全屏后恢复。 |
 | 概览 | 列出当前运行的进程，包括零流量进程。支持按进程名搜索、按当前上传与下载速度之和筛选前 N 名。进程重排时保留选中状态和已打开的右键菜单。 |
 | 进程菜单 | 概览和历史可复制进程名、在线搜索。能读取可执行文件路径时，还可复制路径、打开文件所在位置和查看属性。 |
 | 历史 | 支持按进程名筛选、查看单个进程的按日明细。根据本次筛选的总下载和总上传，默认按较大的一列降序排列。 |
@@ -26,7 +26,7 @@ OpenNetMeter 是一款 Windows 网速和流量监控工具。这个 fork 在原�
 
 ## 运行与构建
 
-**Windows x64 便携版**解压后运行 `OpenNetMeter.exe`，无需安装程序或另行安装 .NET。程序在启动时会请求管理员权限，以采集 Windows 进程流量。
+下载后可直接运行 **Windows x64 便携版** `OpenNetMeter-Chinese-win-x64.exe`，无需安装程序或另行安装 .NET。程序在启动时会请求管理员权限，以采集 Windows 进程流量。
 
 从源码构建需要 [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)。在仓库根目录运行以下命令，即可生成 Windows x64 自包含单文件：
 

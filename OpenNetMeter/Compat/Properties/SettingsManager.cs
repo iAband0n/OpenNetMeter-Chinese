@@ -62,6 +62,7 @@ internal static class SettingsManager
                 Current.SavedMiniWidgetFontSize = Math.Clamp(GetInt(root, nameof(AppSettings.SavedMiniWidgetFontSize), Current.SavedMiniWidgetFontSize), 8, 32);
                 Current.MiniWidgetVisibility = GetBool(root, nameof(AppSettings.MiniWidgetVisibility), Current.MiniWidgetVisibility);
                 Current.MiniWidgetHideInFullscreen = GetBool(root, nameof(AppSettings.MiniWidgetHideInFullscreen), Current.MiniWidgetHideInFullscreen);
+                Current.MiniWidgetHideAtScreenEdge = GetBool(root, nameof(AppSettings.MiniWidgetHideAtScreenEdge), Current.MiniWidgetHideAtScreenEdge);
                 Current.MiniWidgetTwoLines = GetBool(root, nameof(AppSettings.MiniWidgetTwoLines), Current.MiniWidgetTwoLines);
                 Current.MiniWidgetFontName = GetString(root, nameof(AppSettings.MiniWidgetFontName), Current.MiniWidgetFontName);
                 Current.MiniWidgetFontSize = Math.Clamp(GetInt(root, nameof(AppSettings.MiniWidgetFontSize), Current.MiniWidgetFontSize), 8, 32);
@@ -74,6 +75,8 @@ internal static class SettingsManager
                 Current.MiniWidgetPosX = GetInt(root, nameof(AppSettings.MiniWidgetPosX), Current.MiniWidgetPosX);
                 Current.MiniWidgetPosY = GetInt(root, nameof(AppSettings.MiniWidgetPosY), Current.MiniWidgetPosY);
                 Current.MiniWidgetPositionInitialized = GetBool(root, nameof(AppSettings.MiniWidgetPositionInitialized), Current.MiniWidgetPositionInitialized);
+                var dockEdge = (MiniWidgetDockEdge)GetInt(root, nameof(AppSettings.MiniWidgetDockEdge), 0);
+                Current.MiniWidgetDockEdge = Enum.IsDefined(dockEdge) ? dockEdge : MiniWidgetDockEdge.None;
                 Current.MiniWidgetTransparentSlider = GetInt(root, nameof(AppSettings.MiniWidgetTransparentSlider), Current.MiniWidgetTransparentSlider);
                 Current.MiniWidgetTotalMode = GetInt(root, nameof(AppSettings.MiniWidgetTotalMode), Current.MiniWidgetTotalMode);
                 Current.MiniWidgetUsageFromDate = GetString(root, nameof(AppSettings.MiniWidgetUsageFromDate), Current.MiniWidgetUsageFromDate);
@@ -140,6 +143,7 @@ internal static class SettingsManager
             root[nameof(AppSettings.SavedMiniWidgetFontSize)] = Current.SavedMiniWidgetFontSize;
             root[nameof(AppSettings.MiniWidgetVisibility)] = Current.MiniWidgetVisibility;
             root[nameof(AppSettings.MiniWidgetHideInFullscreen)] = Current.MiniWidgetHideInFullscreen;
+            root[nameof(AppSettings.MiniWidgetHideAtScreenEdge)] = Current.MiniWidgetHideAtScreenEdge;
             root[nameof(AppSettings.MiniWidgetTwoLines)] = Current.MiniWidgetTwoLines;
             root[nameof(AppSettings.MiniWidgetFontName)] = Current.MiniWidgetFontName;
             root[nameof(AppSettings.MiniWidgetFontSize)] = Current.MiniWidgetFontSize;
@@ -152,6 +156,7 @@ internal static class SettingsManager
             root[nameof(AppSettings.MiniWidgetPosX)] = Current.MiniWidgetPosX;
             root[nameof(AppSettings.MiniWidgetPosY)] = Current.MiniWidgetPosY;
             root[nameof(AppSettings.MiniWidgetPositionInitialized)] = Current.MiniWidgetPositionInitialized;
+            root[nameof(AppSettings.MiniWidgetDockEdge)] = (int)Current.MiniWidgetDockEdge;
             root[nameof(AppSettings.MiniWidgetTransparentSlider)] = Current.MiniWidgetTransparentSlider;
             root[nameof(AppSettings.MiniWidgetTotalMode)] = Current.MiniWidgetTotalMode;
             root[nameof(AppSettings.MiniWidgetUsageFromDate)] = Current.MiniWidgetUsageFromDate;

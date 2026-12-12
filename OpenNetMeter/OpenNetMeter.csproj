@@ -30,5 +30,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <EmbeddedResource Include="..\LICENSE" LogicalName="OpenNetMeter.LICENSE" />
+    <EmbeddedResource Include="..\NOTICE" LogicalName="OpenNetMeter.NOTICE" />
   </ItemGroup>
 </Project>
